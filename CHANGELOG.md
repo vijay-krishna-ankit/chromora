@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Invoke the Gradle wrapper through Bash in CI so Git's non-executable `gradlew` file mode on Windows checkouts does not block runner builds.
 - Fixed CI setup for Android API 37.0, which is published under the `android-37.0` SDK package name.
 - Added GitHub Actions workflows for debug APK builds on `main` pushes and manual builds from any branch. Added a main-only manual release pipeline that increments patch/version code, builds and verifies a signed release APK, tags the release, and publishes it to GitHub Releases.
 - Replaced the fan redraw with the supplied transparent petal artwork for the default. Created themed hue treatments from the same source so the exact silhouette and scale are consistent across launcher, monochrome, in-app, picker and splash artwork.
