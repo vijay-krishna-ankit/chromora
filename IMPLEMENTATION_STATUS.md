@@ -51,13 +51,13 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 - Storage offers a bounded image cache (128, 256 or 512 MB; 256 MB default), usage display, clearing and network-aware preload controls. Changing the limit prompts for a restart because the active Coil disk cache has an immutable limit; the restart flow still requires device verification. Downloaded files are separate.
 - Downloads show progress and completion notifications when permission is granted. WorkManager reschedules eligible work, but real-device background, process-death and notification tests remain pending; WorkManager jobs remain subject to Android scheduling limits.
 - Settings navigation: an Android-style category overview opens full detail pages; the vertical rail and its side preference are removed. Category-to-detail transitions slide forward, and toolbar/system Back returns to the overview with the reverse animation. All main tabs extend behind the bottom navigation pill and Android navigation area, with scroll clearance for their last controls. Named color presets provide coordinated light and dark surfaces and containers, including Cyberpunk, with swatch previews; the custom accent previews while dragging and saves on release. Further accessibility, visual and small-screen checks remain pending.
-- M6 adaptive QA and release readiness: tablet/foldable layouts are explicitly deferred by the user. APKs include the app name, version and variant; release signing instructions are documented. Phone accessibility, visual checks, physical-device performance and release readiness remain pending.
+- M6 adaptive QA and release readiness: tablet/foldable layouts are explicitly deferred by the user. APKs include the app name, version and variant. GitHub Actions now defines debug builds on `main` and manual branch builds, plus a main-only signed release workflow with patch/build-number increments and GitHub Release publishing. The release workflow requires repository signing secrets and write permission; it has not yet been run on GitHub. Phone accessibility, visual checks, physical-device performance and release readiness remain pending.
 
 Remote favorites and collections writes are not provided by the documented API. Production readiness also requires device testing, current policy review and asset licensing review.
 
 ## First-release follow-up
 
-- Current app version: 0.1.2 (version code 3), incremented for the next installable update.
+- Current app version: 0.1.3 (version code 4). The release workflow automatically increments the patch and version code for each release.
 
 - Shared `https://wallhaven.cc/w/{id}` links route into the in-app viewer. Links use a strict host/path/ID check; Android domain verification is not claimed because Chromora does not control Wallhaven's asset-links file.
 - Offline Home keeps up to 60 recently loaded SFW results for the current default filter key and uses that snapshot when initial loading or refreshing fails. Coil's image cache remains separate and size-bounded; offline image availability depends on what Coil has retained.

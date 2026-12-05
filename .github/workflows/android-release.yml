@@ -1,0 +1,127 @@
+name: Android Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish signed release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run this release workflow from main so the version commit and release tag use the canonical branch." >&2
+          exit 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platforms;android-37
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check signing secrets and install keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required GitHub Actions secret: $name" >&2
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/chromora-release.jks"
+          test -s "$RUNNER_TEMP/chromora-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/chromora-release.jks" >> "$GITHUB_ENV"
+
+      - name: Increment patch version and build number
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("app/build.gradle.kts")
+          text = path.read_text(encoding="utf-8")
+          version_pattern = re.compile(r'(?m)^(\s*versionName\s*=\s*")(\d+)\.(\d+)\.(\d+)("\s*)$')
+          code_pattern = re.compile(r'(?m)^(\s*versionCode\s*=\s*)(\d+)(\s*)$')
+          version_match = version_pattern.search(text)
+          code_match = code_pattern.search(text)
+          if not version_match or not code_match:
+              raise SystemExit("Could not find numeric versionName/versionCode in app/build.gradle.kts")
+
+          major, minor, patch = map(int, version_match.group(2, 3, 4))
+          version = f"{major}.{minor}.{patch + 1}"
+          code = int(code_match.group(2)) + 1
+          text = version_pattern.sub(lambda m: f'{m.group(1)}{version}{m.group(5)}', text, count=1)
+          text = code_pattern.sub(lambda m: f'{m.group(1)}{code}{m.group(3)}', text, count=1)
+          path.write_text(text, encoding="utf-8")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+              output.write(f"version_code={code}\n")
+              output.write(f"tag=v{version}\n")
+          PY
+
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify APK signature
+        env:
+          APK: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
+        run: |
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+
+      - name: Commit version, create tag, and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts
+          git commit -m "chore(release): v$VERSION"
+          git tag -a "$TAG" -m "Chromora $VERSION"
+          git push --atomic origin HEAD:main "$TAG"
+          gh release create "$TAG" "$APK" \
+            --title "Chromora $VERSION" \
+            --generate-notes
+
+      - name: Upload release APK to workflow artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Chromora-${{ steps.version.outputs.version }}-release
+          path: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
+          if-no-files-found: error
+          retention-days: 90
