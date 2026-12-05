@@ -1,0 +1,9 @@
+<resources>
+    <color name="launcher_background">#FFF4DF</color>
+    <color name="chromora_icon_bg_1">#26366F</color>
+    <color name="chromora_icon_bg_2">#080913</color>
+    <color name="chromora_icon_bg_3">#071D3A</color>
+    <color name="chromora_icon_bg_7">#F2E2BF</color>
+    <color name="chromora_icon_bg_8">#C5A7F4</color>
+    <color name="chromora_icon_bg_10">#FFF0E5</color>
+</resources>

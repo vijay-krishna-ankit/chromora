@@ -1,0 +1,629 @@
+package com.chromora.app.settings
+
+import android.content.Intent
+import android.content.Context
+import android.net.Uri
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.chromora.app.FilterDialog
+import com.chromora.app.BuildConfig
+import com.chromora.app.R
+import com.chromora.app.RestartActivity
+import com.chromora.app.ChromoraBrandMark
+import com.chromora.app.chromoraIconBackground
+import com.chromora.app.rememberChromoraHaptics
+import com.chromora.app.data.Filters
+import com.chromora.app.account.AccountSection
+import com.chromora.app.account.AccountViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+internal enum class SettingsSection(val title: String, val icon: Int) {
+    OVERVIEW("Settings", R.drawable.ic_settings), ACCOUNT("Account", R.drawable.ic_account), PRIVACY("Content privacy", R.drawable.ic_privacy),
+    APPEARANCE("Appearance", R.drawable.ic_palette), LAYOUT("Feed layout", R.drawable.ic_layout),
+    MOTION("Motion", R.drawable.ic_motion), STORAGE("Storage", R.drawable.ic_storage),
+    EXPERIMENTAL("Experimental", R.drawable.ic_experimental), ABOUT("About Chromora", R.drawable.ic_info)
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewModel, allowNsfw: Boolean, section: SettingsSection,
+    onSectionSelected: (SettingsSection) -> Unit, onDefaultFiltersChanged: () -> Unit, onAppLockChange: (Boolean) -> Unit,
+    onChooseDownloadFolder: () -> Unit, onUseDefaultDownloadFolder: () -> Unit) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val huePreview by model.huePreview.collectAsStateWithLifecycle()
+    val message by model.message.collectAsStateWithLifecycle()
+    val cacheLimit by model.cacheLimit.collectAsStateWithLifecycle()
+    val cacheUsage by model.cacheUsage.collectAsStateWithLifecycle()
+    val cacheRestartPrompt by model.cacheRestartPrompt.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val iconUnlockScope = rememberCoroutineScope()
+    val haptics = rememberChromoraHaptics()
+    BackHandler(enabled = section != SettingsSection.OVERVIEW) { onSectionSelected(SettingsSection.OVERVIEW) }
+    var editFilters by rememberSaveable { mutableStateOf(false) }
+    var buildTapCount by remember { mutableIntStateOf(0) }
+    var showIconUnlock by remember { mutableStateOf(false) }
+    var kittenPeeks by remember { mutableStateOf(emptyList<KittenPeek>()) }
+    var retractKittens by remember { mutableStateOf(false) }
+    val onBuildNumberTap = {
+        if (!settings.iconPackUnlocked) {
+            vibrateBuildNumberTap(context)
+            if (retractKittens) {
+                kittenPeeks = emptyList()
+                retractKittens = false
+            }
+            val next = buildTapCount + 1
+            val edge = KittenEdge.entries[Random.nextInt(KittenEdge.entries.size)]
+            val peek = KittenPeek(kind = next - 1, edge = edge, position = Random.nextFloat().coerceIn(0.16f, 0.84f))
+            kittenPeeks = kittenPeeks + peek
+            if (next >= 7) {
+                buildTapCount = 0
+                model.unlockIconPack()
+                showIconUnlock = true
+                iconUnlockScope.launch { delay(80); vibrateIconUnlock(context) }
+            }
+            else buildTapCount = next
+        }
+    }
+    LaunchedEffect(buildTapCount, settings.iconPackUnlocked, section) {
+        if (section != SettingsSection.ABOUT || settings.iconPackUnlocked) {
+            if (buildTapCount > 0) buildTapCount = 0
+            if (kittenPeeks.isNotEmpty()) retractKittens = true
+        } else if (buildTapCount > 0) {
+            val tapCountAtStart = buildTapCount
+            delay(1000)
+            if (buildTapCount == tapCountAtStart) {
+                buildTapCount = 0
+                retractKittens = true
+            }
+        }
+    }
+    LaunchedEffect(retractKittens) {
+        if (retractKittens) {
+            delay(460)
+            if (buildTapCount == 0) kittenPeeks = emptyList()
+            retractKittens = false
+        }
+    }
+    LaunchedEffect(section) {
+        while (section == SettingsSection.STORAGE) { model.refreshCacheUsage(); delay(2000) }
+    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (section != SettingsSection.OVERVIEW) {
+                    IconButton(onClick = { haptics.click(); onSectionSelected(SettingsSection.OVERVIEW) }) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to Settings")
+                    }
+                }
+                Text(section.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(horizontal = if (section == SettingsSection.OVERVIEW) 12.dp else 4.dp))
+            }
+            HorizontalDivider()
+            val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val bottomSpace = 100.dp + navigationBottom
+            AnimatedContent(
+                targetState = section,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    if (targetState == SettingsSection.OVERVIEW) {
+                        (slideInHorizontally(tween(260)) { -it / 3 } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(tween(220)) { it / 3 } + fadeOut(tween(150)))
+                    } else {
+                        (slideInHorizontally(tween(280)) { it / 3 } + fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(tween(220)) { -it / 3 } + fadeOut(tween(150)))
+                    }
+                },
+                label = "settings page navigation"
+            ) { page ->
+                if (page == SettingsSection.OVERVIEW) {
+                    SettingsCategoryOverview(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomSpace = bottomSpace,
+                        onSelect = onSectionSelected
+                    )
+                } else {
+                val contentScroll = rememberScrollState()
+                LaunchedEffect(page) { contentScroll.scrollTo(0) }
+                Column(Modifier.fillMaxSize().verticalScroll(contentScroll).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = bottomSpace), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+                    when (page) {
+                        SettingsSection.OVERVIEW -> Unit
+                        SettingsSection.ACCOUNT -> {
+                            AccountSection(accountModel)
+                        }
+                        SettingsSection.PRIVACY -> {
+                            Text("Content ratings and thumbnail privacy apply across Home, search results, and Library. Blurred thumbnails open normally in the viewer.", style = MaterialTheme.typography.bodyMedium)
+                            PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange)
+                            Text("Require your fingerprint or device PIN, pattern, or password to enable or disable app lock. Chromora locks again when you leave the app.", style = MaterialTheme.typography.bodySmall)
+                            PrivacySwitch("Blur Sketchy thumbnails", settings.blurSketchy, model::blurSketchy)
+                            PrivacySwitch("Blur NSFW thumbnails", settings.blurNsfw, model::blurNsfw)
+                            PrivacySwitch("Blur unknown thumbnails", settings.blurUnknown, model::blurUnknown)
+                            PrivacySwitch("Show purity badges on thumbnails", settings.showPurityBadges, model::purityBadges)
+                            Text("Recent-app previews are protected when sensitive content is present.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = model::resetPrivacy) { Text("Reset privacy controls") }
+                            OutlinedButton(onClick = { editFilters = true }) { Text("Edit Home default filters") }
+                            Text("Defaults apply when you open the app.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        SettingsSection.APPEARANCE -> {
+                            ChoiceGroup("Mode", SettingsRepository.appearances, settings.appearance, model::appearance)
+                            PaletteChoices(settings.palette, huePreview ?: settings.customHue, model::palette)
+                            Text("System colors use your device's Material You palette.", style = MaterialTheme.typography.bodySmall)
+                            if (settings.palette == "Custom") {
+                                var hue by remember { mutableFloatStateOf(settings.customHue.toFloat()) }
+                                LaunchedEffect(settings.customHue, huePreview) { if (huePreview == null) hue = settings.customHue.toFloat() }
+                                DisposableEffect(model) { onDispose { model.clearHuePreview() } }
+                                Text("Custom accent hue", style = MaterialTheme.typography.titleSmall)
+                                Slider(value = hue, onValueChange = { hue = it; model.previewCustomHue(it.toInt()) }, onValueChangeFinished = { model.customHue(hue.toInt()) }, valueRange = 0f..359f)
+                                Text("Drag to preview; release to save your accent.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            ChoiceGroup("Surface tone", SettingsRepository.surfaceTones, settings.surfaceTone, model::surfaceTone)
+                            ChoiceGroup("Text size", listOf("90%", "100%", "110%", "120%"), "${settings.fontScale}%") { model.fontScale(it.removeSuffix("%").toInt()) }
+                            OutlinedButton(onClick = model::resetAppearance) { Text("Reset appearance and layout") }
+                            Text("Theme files include appearance and layout, never your API key or filters.", style = MaterialTheme.typography.bodySmall)
+                            ThemeTransferActions(model)
+                        }
+                        SettingsSection.LAYOUT -> {
+                            ChoiceGroup("Phone columns", listOf("2", "3", "4", "5"), settings.columns.toString()) { model.columns(it.toInt()) }
+                            Text("Larger screens adapt to the available width.", style = MaterialTheme.typography.bodySmall)
+                            ChoiceGroup("Thumbnail corners", listOf("0", "8", "16", "24"), settings.corners.toString()) { model.corners(it.toInt()) }
+                            ChoiceGroup("Thumbnail elevation", listOf("0", "2", "4", "8"), settings.elevation.toString()) { model.elevation(it.toInt()) }
+                            ChoiceGroup("Spacing", listOf("Compact", "Comfortable", "Roomy"), when (settings.spacing) { 4 -> "Compact"; 16 -> "Roomy"; else -> "Comfortable" }) { model.spacing(when (it) { "Compact" -> 4; "Roomy" -> 16; else -> 10 }) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) { Text("Fill thumbnails"); Text("Crop images to fill their tiles", style = MaterialTheme.typography.bodySmall) }
+                                Switch(checked = settings.crop, onCheckedChange = { haptics.selection(); model.crop(it) })
+                            }
+                        }
+                        SettingsSection.MOTION -> {
+                            ChoiceGroup("Go-to-top animation", listOf("Off", "Standard"), if (settings.motion == "Off") "Off" else "Standard", model::motion)
+                            Text("System animation settings are respected.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        SettingsSection.STORAGE -> {
+                            Text("Backup & restore", style = MaterialTheme.typography.titleSmall)
+                            Text("Export or restore Likes, Home default filters and saved filter presets. API keys and downloaded files are never included.", style = MaterialTheme.typography.bodySmall)
+                            UserDataTransferActions(model)
+                            Text("Download folder", style = MaterialTheme.typography.titleSmall)
+                            val folderLabel = settings.downloadFolderUri?.let { value ->
+                                runCatching { android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(value)).substringAfter(':') }
+                                    .getOrNull()?.takeIf { it.isNotBlank() } ?: "Selected folder"
+                            } ?: "Pictures/Chromora"
+                            Text(folderLabel, style = MaterialTheme.typography.bodyMedium)
+                            Text("Choose where saved wallpapers are written. Android grants access only to the folder you select.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = onChooseDownloadFolder) { Text("Choose download folder") }
+                            if (settings.downloadFolderUri != null) TextButton(onClick = onUseDefaultDownloadFolder) { Text("Use Pictures/Chromora") }
+                            Text("Image cache", style = MaterialTheme.typography.titleSmall)
+                            val usage = cacheUsage
+                            val locale = LocalConfiguration.current.locales[0]
+                            Text(if (usage == null) "Checking cache usage…" else "${String.format(locale, "%.1f", usage.first.toDouble() / CACHE_MEGABYTE)} MB of ${usage.second / CACHE_MEGABYTE} MB used", style = MaterialTheme.typography.bodyMedium)
+                            ChoiceGroup("Cache limit", cacheLimitOptions.map { "$it MB" }, "$cacheLimit MB") { model.cacheLimit(it.substringBefore(' ').toInt()) }
+                            if (usage != null && usage.second != cacheLimit * CACHE_MEGABYTE) {
+                                Text("Restart Chromora to apply the new limit. The current limit remains ${usage.second / CACHE_MEGABYTE} MB until then.", style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = model::requestCacheRestart) { Text("Restart Chromora") }
+                            }
+                            Text("Clear cached image previews and originals. Saved downloads and your API key stay on the device.", style = MaterialTheme.typography.bodyMedium)
+                            OutlinedButton(onClick = model::clearCache) { Text("Clear image cache") }
+                            ChoiceGroup("Preload nearby wallpapers", SettingsRepository.preloadModes, settings.preloadMode, model::preloadMode)
+                            Text("Preloading uses data to make swiping faster. Wi-Fi only is the default.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        SettingsSection.EXPERIMENTAL -> {
+                            Text("Experimental features may change or be removed.", style = MaterialTheme.typography.bodyMedium)
+                            PrivacySwitch("Free rotate wallpaper preview", settings.experimentalRotation, model::experimentalRotation)
+                            Text("Rotate with two fingers when positioning a wallpaper.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        SettingsSection.ABOUT -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ChromoraBrandMark(settings.selectedAppIcon, Modifier.size(52.dp))
+                                Text("Conjure your perfect screen.", style = MaterialTheme.typography.titleMedium)
+                            }
+                            Text("Chromora is a wallpaper discovery app built around Wallhaven. Browse a live feed, search and filter by your preferences, then preview images before downloading or setting them as wallpaper.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Your Likes and app preferences are stored locally on this device. Wallpaper listings and image content are provided by Wallhaven and their contributors.", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = if (settings.iconPackUnlocked) Modifier else Modifier.clickable(onClick = onBuildNumberTap)
+                                    .semantics { role = Role.Button; contentDescription = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}" }
+                            )
+                            if (settings.iconPackUnlocked) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("App icon", style = MaterialTheme.typography.titleSmall)
+                                        Text("Choose a launcher icon and matching Chromora splash and loading style.", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    AsyncImage(model = R.drawable.hapi_hapi_cat, contentDescription = "Hapi Hapi Hapi cat",
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(76.dp))
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SettingsRepository.appIconChoices.forEach { icon ->
+                                        val name = customIconName(icon)
+                                        val active = settings.selectedAppIcon == icon
+                                        val shape = RoundedCornerShape(14.dp)
+                                        Column(Modifier.width(78.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+                                            .clickable { haptics.selection(); model.selectAppIcon(icon) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(chromoraIconBackground(icon)), contentAlignment = Alignment.Center) {
+                                                val texture = when (icon) {
+                                                    2 -> R.drawable.ic_chromora_cyberpunk_circuit
+                                                    3 -> R.drawable.ic_chromora_aurora_sky
+                                                    7 -> R.drawable.ic_chromora_retro_paper
+                                                    else -> null
+                                                }
+                                                if (texture != null) Image(painterResource(texture), contentDescription = null,
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                                ChromoraBrandMark(icon, Modifier.size(60.dp))
+                                            }
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center)
+                                            if (active) Text("Active", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc"))) } }) { Text("Open Wallhaven") }
+                            Spacer(Modifier.height(8.dp))
+                            if (!settings.iconPackUnlocked) Box(Modifier.fillMaxWidth().height(176.dp), contentAlignment = Alignment.Center) {
+                                AsyncImage(
+                                    model = R.drawable.hapi_hapi_cat,
+                                    contentDescription = "The transparent Hapi Hapi Hapi cat dancing",
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    modifier = Modifier.size(160.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                }
+                }
+        }
+        if (kittenPeeks.isNotEmpty()) KittenPeeksOverlay(kittenPeeks, retractKittens, Modifier.fillMaxSize())
+        }
+    }
+    if (cacheRestartPrompt) AlertDialog(onDismissRequest = model::dismissCacheRestart,
+        title = { Text("Restart Chromora?") },
+        text = { Text("Restart to apply the $cacheLimit MB cache limit. Active downloads may be interrupted.") },
+        confirmButton = { TextButton(onClick = {
+            runCatching {
+                context.startActivity(Intent(context, RestartActivity::class.java).putExtra(RestartActivity.EXTRA_OLD_PID, android.os.Process.myPid()))
+            }.onFailure { model.restartFailed() }
+        }) { Text("Restart") } },
+        dismissButton = { TextButton(onClick = model::dismissCacheRestart) { Text("Later") } })
+    if (showIconUnlock) IconPackUnlockedDialog(settings.selectedAppIcon, animate = settings.motion != "Off", onDismiss = {
+        showIconUnlock = false
+        retractKittens = true
+    })
+    if (editFilters) FilterDialog(initial = settings.defaultFilters, onDismiss = { editFilters = false }, allowNsfw = allowNsfw, settingsModel = model,
+        title = "Home defaults", actionLabel = "Save defaults", description = "These filters are applied when you return to Home.", onApply = { value: Filters ->
+        val error = value.validate()
+        if (error == null) {
+            if (value != settings.defaultFilters) onDefaultFiltersChanged()
+            model.defaultFilters(value)
+        }
+        error
+    })
+}
+
+private fun vibrateBuildNumberTap(context: Context) {
+    runCatching {
+        context.getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() }
+            ?.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+}
+
+private fun vibrateIconUnlock(context: Context) {
+    runCatching {
+        context.getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() }
+            ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 65, 45, 90, 45, 210), -1))
+    }
+}
+
+private fun customIconName(icon: Int): String = when (icon) {
+    0 -> "Default"
+    2 -> "Cyberpunk"
+    3 -> "Aurora"
+    7 -> "Retro"
+    8 -> "Holo"
+    10 -> "Pastel"
+    else -> "Spectrum"
+}
+
+private enum class KittenEdge { TOP, RIGHT, BOTTOM, LEFT }
+private data class KittenPeek(val kind: Int, val edge: KittenEdge, val position: Float)
+
+@Composable
+private fun KittenPeeksOverlay(peekList: List<KittenPeek>, retract: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        peekList.forEach { kitten ->
+            val progress by animateFloatAsState(
+                targetValue = if (retract) 0f else 1f,
+                animationSpec = tween(durationMillis = 360),
+                label = "kitten peek ${kitten.kind}"
+            )
+            Canvas(Modifier.fillMaxSize()) {
+                val head = 24.dp.toPx()
+                val travel = head * 0.78f * progress
+                val center = when (kitten.edge) {
+                    KittenEdge.LEFT -> androidx.compose.ui.geometry.Offset(-head * 0.48f + travel, size.height * kitten.position)
+                    KittenEdge.RIGHT -> androidx.compose.ui.geometry.Offset(size.width + head * 0.48f - travel, size.height * kitten.position)
+                    KittenEdge.TOP -> androidx.compose.ui.geometry.Offset(size.width * kitten.position, -head * 0.48f + travel)
+                    KittenEdge.BOTTOM -> androidx.compose.ui.geometry.Offset(size.width * kitten.position, size.height + head * 0.48f - travel)
+                }
+                val rotation = when (kitten.edge) {
+                    KittenEdge.TOP -> 180f
+                    KittenEdge.RIGHT -> -90f
+                    KittenEdge.BOTTOM -> 0f
+                    KittenEdge.LEFT -> 90f
+                }
+                rotate(rotation, center) {
+                    drawKittenFace(kitten.kind, center, head)
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKittenFace(kind: Int, center: androidx.compose.ui.geometry.Offset, head: Float) {
+    val fur = listOf(Color(0xFFE99A43), Color(0xFF87909D), Color(0xFFF1E9D8), Color(0xFFF2D6A3), Color(0xFF34343D), Color(0xFFF7F4EC), Color(0xFF9A6543))[kind]
+    val accent = listOf(Color(0xFFB75D27), Color(0xFF505763), Color(0xFFE67B44), Color(0xFF725042), Color(0xFF171820), Color(0xFFA6AFB7), Color(0xFF67412E))[kind]
+    val muzzle = listOf(Color(0xFFFFE5C4), Color(0xFFE9E9E8), Color(0xFFFAF7EE), Color(0xFFFFEAD0), Color(0xFFF3F0EA), Color(0xFFFFFFFF), Color(0xFFF2D5B8))[kind]
+    val eye = listOf(Color(0xFF4A9C54), Color(0xFF70B5A4), Color(0xFFB99A39), Color(0xFF64A9AD), Color(0xFFFFC94F), Color(0xFF6D9A68), Color(0xFF9DAD4A))[kind]
+    val cx = center.x
+    val cy = center.y
+    val radius = head * 0.40f
+    val earPath = Path().apply {
+        moveTo(cx - head * 0.34f, cy - head * 0.25f)
+        quadraticTo(cx - head * 0.47f, cy - head * 0.51f, cx - head * 0.31f, cy - head * 0.40f)
+        quadraticTo(cx - head * 0.21f, cy - head * 0.34f, cx - head * 0.12f, cy - head * 0.31f)
+        close()
+        moveTo(cx + head * 0.34f, cy - head * 0.25f)
+        quadraticTo(cx + head * 0.47f, cy - head * 0.51f, cx + head * 0.31f, cy - head * 0.40f)
+        quadraticTo(cx + head * 0.21f, cy - head * 0.34f, cx + head * 0.12f, cy - head * 0.31f)
+        close()
+    }
+    drawPath(earPath, fur)
+    val earInner = Path().apply {
+        moveTo(cx - head * 0.34f, cy - head * 0.31f)
+        quadraticTo(cx - head * 0.40f, cy - head * 0.45f, cx - head * 0.31f, cy - head * 0.38f)
+        lineTo(cx - head * 0.24f, cy - head * 0.34f)
+        close()
+        moveTo(cx + head * 0.34f, cy - head * 0.31f)
+        quadraticTo(cx + head * 0.40f, cy - head * 0.45f, cx + head * 0.31f, cy - head * 0.38f)
+        lineTo(cx + head * 0.24f, cy - head * 0.34f)
+        close()
+    }
+    drawPath(earInner, Color(0xFFE9A6A2))
+    val facePath = Path().apply {
+        moveTo(cx - head * 0.29f, cy - head * 0.30f)
+        quadraticTo(cx, cy - head * 0.54f, cx + head * 0.29f, cy - head * 0.30f)
+        quadraticTo(cx + head * 0.46f, cy - head * 0.08f, cx + head * 0.38f, cy + head * 0.19f)
+        lineTo(cx - head * 0.38f, cy + head * 0.19f)
+        quadraticTo(cx - head * 0.46f, cy - head * 0.08f, cx - head * 0.29f, cy - head * 0.30f)
+        close()
+    }
+    drawPath(facePath, fur)
+
+    // Each coat gets a distinct face marking so the seven peeks read as different cats.
+    when (kind) {
+        0, 6 -> {
+            drawLine(accent, androidx.compose.ui.geometry.Offset(cx, cy - head * 0.30f), androidx.compose.ui.geometry.Offset(cx, cy - head * 0.21f), strokeWidth = head * 0.04f)
+            drawLine(accent, androidx.compose.ui.geometry.Offset(cx - head * 0.22f, cy - head * 0.27f), androidx.compose.ui.geometry.Offset(cx - head * 0.14f, cy - head * 0.19f), strokeWidth = head * 0.035f)
+            drawLine(accent, androidx.compose.ui.geometry.Offset(cx + head * 0.22f, cy - head * 0.27f), androidx.compose.ui.geometry.Offset(cx + head * 0.14f, cy - head * 0.19f), strokeWidth = head * 0.035f)
+        }
+        2 -> {
+            drawCircle(Color(0xFFE68043), head * 0.10f, androidx.compose.ui.geometry.Offset(cx - head * 0.27f, cy - head * 0.12f))
+            drawCircle(Color(0xFF45424A), head * 0.09f, androidx.compose.ui.geometry.Offset(cx + head * 0.28f, cy - head * 0.12f))
+        }
+        3 -> {
+            drawCircle(accent, head * 0.09f, androidx.compose.ui.geometry.Offset(cx - head * 0.3f, cy - head * 0.12f))
+            drawCircle(accent, head * 0.09f, androidx.compose.ui.geometry.Offset(cx + head * 0.3f, cy - head * 0.12f))
+        }
+        4 -> drawOval(muzzle, topLeft = androidx.compose.ui.geometry.Offset(cx - head * 0.06f, cy - head * 0.32f), size = androidx.compose.ui.geometry.Size(head * 0.12f, head * 0.24f))
+        5 -> drawCircle(accent, head * 0.09f, androidx.compose.ui.geometry.Offset(cx + head * 0.3f, cy - head * 0.12f))
+    }
+
+    val eyeY = cy - head * 0.06f
+    listOf(-1f, 1f).forEach { direction ->
+        val eyeCenter = androidx.compose.ui.geometry.Offset(cx + direction * head * 0.16f, eyeY)
+        drawOval(Color.White, topLeft = androidx.compose.ui.geometry.Offset(eyeCenter.x - head * 0.06f, eyeCenter.y - head * 0.05f), size = androidx.compose.ui.geometry.Size(head * 0.12f, head * 0.10f))
+        drawCircle(eye, head * 0.037f, eyeCenter)
+        drawCircle(Color(0xFF20212A), head * 0.018f, eyeCenter)
+        drawCircle(Color.White, head * 0.01f, androidx.compose.ui.geometry.Offset(eyeCenter.x - head * 0.01f, eyeCenter.y - head * 0.018f))
+    }
+
+    drawCircle(muzzle, head * 0.10f, androidx.compose.ui.geometry.Offset(cx - head * 0.08f, cy + head * 0.11f))
+    drawCircle(muzzle, head * 0.10f, androidx.compose.ui.geometry.Offset(cx + head * 0.08f, cy + head * 0.11f))
+    val nose = Path().apply {
+        moveTo(cx - head * 0.045f, cy + head * 0.15f)
+        quadraticTo(cx, cy + head * 0.21f, cx + head * 0.045f, cy + head * 0.15f)
+        quadraticTo(cx, cy + head * 0.12f, cx - head * 0.045f, cy + head * 0.15f)
+        close()
+    }
+    drawPath(nose, Color(0xFFE77E8A))
+}
+
+@Composable
+private fun IconPackUnlockedDialog(selectedIcon: Int, animate: Boolean, onDismiss: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "icon unlock celebration")
+    val phase = if (animate) {
+        val animated by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "confetti")
+        animated
+    } else 0.5f
+    val pulse = if (animate) {
+        val animated by transition.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "logo pulse")
+        animated
+    } else 1f
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(Modifier.fillMaxWidth().heightIn(min = 360.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp, shadowElevation = 12.dp) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 360.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) {
+                    val colors = listOf(Color(0xFF0489D1), Color(0xFF36AD50), Color(0xFFF8C400), Color(0xFFF28A00), Color(0xFFE64128), Color(0xFFBA75EF))
+                    repeat(38) { index ->
+                        val x = ((index * 0.618f) % 1f) * size.width
+                        val y = (((phase + index * 0.137f) % 1f)) * size.height
+                        val radius = 2.dp.toPx() + (index % 3) * 1.dp.toPx()
+                        drawCircle(colors[index % colors.size], radius = radius, center = androidx.compose.ui.geometry.Offset(x, y))
+                    }
+                }
+                Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChromoraBrandMark(selectedIcon, Modifier.size(112.dp).graphicsLayer { scaleX = pulse; scaleY = pulse })
+                    Text("Icon collection unlocked!", style = MaterialTheme.typography.headlineSmall)
+                    Text("Six new Chromora looks are ready. Choose an icon in About; its splash and loading animation will follow it.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onDismiss) { Text("Explore icons") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaletteChoices(selected: String, customHue: Int, onSelect: (String) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    Text("Colors", style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SettingsRepository.palettes.forEach { name ->
+            val (first, second) = paletteSwatches(name, customHue)
+            FilterChip(selected = name == selected, onClick = { haptics.selection(); onSelect(name) }, label = { Text(name) }, leadingIcon = {
+                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                    Box(Modifier.size(15.dp).background(first, CircleShape))
+                    Box(Modifier.size(15.dp).background(second, CircleShape))
+                }
+            })
+        }
+    }
+}
+
+@Composable
+internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.compose.ui.unit.Dp, onSelect: (SettingsSection) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    val descriptions = mapOf(
+        SettingsSection.ACCOUNT to "Connect or manage your Wallhaven account",
+        SettingsSection.PRIVACY to "App lock, content ratings and thumbnail blur",
+        SettingsSection.APPEARANCE to "Themes, colors, fonts and appearance",
+        SettingsSection.LAYOUT to "Wallpaper grid, spacing and image fit",
+        SettingsSection.MOTION to "Scrolling and interface motion",
+        SettingsSection.STORAGE to "Image cache, downloads and preloading",
+        SettingsSection.EXPERIMENTAL to "Preview features still in development",
+        SettingsSection.ABOUT to "App information, licenses and custom icons"
+    )
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = bottomSpace),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Make Chromora yours", style = MaterialTheme.typography.titleMedium)
+        Text("Choose a category to manage.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(2.dp))
+        SettingsSection.entries.filter { it != SettingsSection.OVERVIEW }.forEach { item ->
+            Card(
+                onClick = { haptics.click(); onSelect(item) },
+                modifier = Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(item.icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(item.title, style = MaterialTheme.typography.titleSmall)
+                        Text(descriptions[item].orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeTransferActions(model: SettingsViewModel) {
+    val exportTheme = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(model::exportTheme) }
+    val importTheme = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::importTheme) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { exportTheme.launch("chromora-theme.json") }) { Text("Export theme") }
+        OutlinedButton(onClick = { importTheme.launch(arrayOf("application/json")) }) { Text("Import theme") }
+    }
+}
+
+@Composable
+private fun UserDataTransferActions(model: SettingsViewModel) {
+    val exportData = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(model::exportUserData) }
+    val importData = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::importUserData) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { exportData.launch("chromora-backup.json") }) { Text("Export Likes & filters") }
+        OutlinedButton(onClick = { importData.launch(arrayOf("application/json", "text/json", "text/plain")) }) { Text("Restore backup") }
+    }
+}
+
+@Composable
+private fun ChoiceGroup(label: String, choices: List<String>, selected: String, onSelect: (String) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    Text(label, style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        choices.forEach { value -> FilterChip(selected = value == selected, onClick = { haptics.selection(); onSelect(value) }, label = { Text(value) }) }
+    }
+}
+
+@Composable
+private fun PrivacySwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = { haptics.selection(); onChange(it) })
+    }
+}

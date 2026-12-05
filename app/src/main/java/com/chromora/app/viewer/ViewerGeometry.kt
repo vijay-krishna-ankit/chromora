@@ -1,0 +1,24 @@
+package com.chromora.app.viewer
+
+import kotlin.math.min
+
+data class PanLimits(val x: Float, val y: Float)
+
+/** Returns the adjacent page only after a quarter of the viewport has been dragged. */
+fun swipeTarget(offset: Float, width: Int, index: Int, count: Int): Int? {
+    if (width <= 0 || index !in 0 until count || kotlin.math.abs(offset) < width * 0.25f) return null
+    val target = if (offset < 0f) index + 1 else index - 1
+    return target.takeIf { it in 0 until count }
+}
+
+/** Panning bounds after fitting the image and applying zoom. */
+fun panLimits(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int, fitHeight: Boolean, zoom: Float): PanLimits {
+    if (viewWidth <= 0 || viewHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return PanLimits(0f, 0f)
+    val widthScale = viewWidth.toFloat() / imageWidth
+    val heightScale = viewHeight.toFloat() / imageHeight
+    val scale = (if (fitHeight) heightScale else min(widthScale, heightScale)) * zoom.coerceAtLeast(1f)
+    return PanLimits(((imageWidth * scale - viewWidth) / 2f).coerceAtLeast(0f), ((imageHeight * scale - viewHeight) / 2f).coerceAtLeast(0f))
+}
+
+fun horizontalPanLimit(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int): Float =
+    panLimits(viewWidth, viewHeight, imageWidth, imageHeight, fitHeight = true, zoom = 1f).x

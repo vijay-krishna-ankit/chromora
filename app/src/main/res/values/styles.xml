@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.Chromora" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.Chromora.Icon1" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_1</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_spectrum</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item></style>
+    <style name="Theme.Chromora.Icon2" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_2</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_cyberpunk</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item></style>
+    <style name="Theme.Chromora.Icon3" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_3</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_aurora</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item></style>
+    <style name="Theme.Chromora.Icon7" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_7</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_retro</item><item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item></style>
+    <style name="Theme.Chromora.Icon8" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_8</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_holo</item></style>
+    <style name="Theme.Chromora.Icon10" parent="Theme.Chromora"><item name="android:windowSplashScreenBackground">@color/chromora_icon_bg_10</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/chromora_mark_pastel</item></style>
+</resources>

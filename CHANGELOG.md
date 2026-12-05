@@ -1,0 +1,161 @@
+# Changelog
+
+## Unreleased
+- Replaced the fan redraw with the supplied transparent petal artwork for the default. Created themed hue treatments from the same source so the exact silhouette and scale are consistent across launcher, monochrome, in-app, picker and splash artwork.
+- Active search results show a compact animated, tertiary-colored query pill with a search icon in the Home header instead of a separate query line; the pill reopens search and includes a clear action.
+- App lock now commits a fingerprint and “Chromora is locked” cover on the early activity-leave callbacks, before Android builds the overview representation; foreground content remains screenshot-protected.
+- Replaced Capriola with Lexend throughout the app and splash screen. Bundled Lexend and its SIL Open Font License for offline use.
+- Bumped the app version to 0.1.3 (version code 4) for the next installable update.
+- Failed downloads now show actionable causes for lost folder access, low storage, account restrictions and unavailable originals. Library offers a direct retry action for failed jobs, and download notifications carry the same recovery hint.
+- Open Wallhaven wallpaper links in Chromora, including links delivered while the app is already running.
+- Keep up to 60 recent SFW Home results for the active filter selection and fall back to them when a refresh cannot reach Wallhaven.
+- Add export/restore for local Likes, Home default filters and filter presets; imports merge Likes and do not touch API keys or downloaded files.
+- Add clearer TalkBack semantics to collapsible filter sections and describe the color wheel selection.
+- Added subtle, system-respecting haptic feedback to navigation, intentional selections, filter and settings toggles, likes, viewer actions and completed viewer swipes. Continuous scrolling, panning and zooming remain silent.
+- Added the offline Hapi cat animation beside the unlocked icon choices. Easter-egg taps give short vibration feedback, and the seventh tap triggers a longer vibration with the confetti unlock celebration.
+- Removed numeric IDs from the unlocked icon picker. Spectrum uses a deep indigo field; Cyberpunk has neon circuitry; Aurora has borealis sky art; Retro uses aged instant-photo paper texture. Backgrounds appear behind the C in the adaptive icon, picker and in-app splash; system splashes use matching solid colors.
+- Viewer no longer applies Home/search/Library purity filters to the opened wallpaper or its swipe neighbors. Saved navigation follows the active Library view and includes only its visible entries; local downloaded copies are used in the viewer and suppress the Download action.
+- Removed Library's per-thumbnail delete controls so saved files are managed from the user's file manager. Library tiles now use the downloaded image's native dimensions when no Wallhaven metadata is available and have slightly wider grid columns.
+- Applied the app-wide content privacy policy to Library thumbnails: Sketchy and NSFW remain blurred according to their controls, and unknown-rated thumbnails are blurred by default with a new **Blur unknown thumbnails** setting. Library now displays the same colored purity badge and rating outline as Home and search results; the global badge setting controls all thumbnail surfaces.
+- Kept the bottom navigation pill anchored during Home pull-to-refresh and tap-to-refresh; only the Home content follows the pull gesture.
+- Added first-launch download-folder setup and a Storage setting to choose or reset the download destination. Custom locations use Android's persisted folder picker grant; default app-owned media keeps working without broad storage permission. Downloads and Library discovery now honor the selected folder.
+- Reworked Home navigation: removed double-tap refresh; tapping active Home scrolls to the top when needed and refreshes only when already at the top. Switching to Home from Library or Settings remains a single immediate navigation action and leaves the feed in place.
+- Updated stale Android instrumentation checks to use the Home/Library/Settings navigation and the current Settings category overview; removed the obsolete settings-rail preference check.
+- Bumped the app version to 0.1.1 (version code 2) so it can be installed as an update over version 0.1.0.
+- Added a bundled, transparent Hapi Hapi Hapi cat animation below the About content so it also appears offline.
+- Clear the saved search draft when search is cleared or the user returns to Home, so reopening Search does not restore stale text.
+- Fixed bottom navigation taps to use the same directional page-slide animation as horizontal page swipes. Removed Collections from the Library; its Both, Liked and Downloaded filters remain.
+- Combined local favorites and Chromora-folder downloads in a single Library destination. Both is the default filter; Liked and Downloaded filters are available. Wallpapers are deduplicated by Wallhaven ID and show independent Liked and Downloaded badges. The scan covers nested paths under `Pictures/Chromora` across available shared-media volumes.
+- Replaced the settings category rail with a Settings overview inspired by Android's category-list pattern. Category rows open full detail pages; toolbar Back and system Back return to the overview first. Detail pages slide in, and Back plays the reverse transition.
+- Hide Chromora's task preview in Android Overview whenever App lock is enabled. Android 13+ uses the recents-only screenshot suppression API; Android 12 uses secure-window protection.
+- Added horizontal swiping across Home, Liked, Saved and Settings; left advances and right moves back, with the incoming page sliding from the matching direction. The gesture starts inside the page rather than at the screen edge and is suspended while Search or the wallpaper viewer is open.
+- Made navigation between Liked, Saved and Settings respond on the first tap; only Home keeps double-tap recognition for its refresh action. Increased the nav pill's spring stiffness so its selection catches up sooner.
+- Added an optional App lock control under Settings → Content privacy. Android's system authentication prompt accepts strong biometrics or device credentials; users must authenticate to enable/disable the lock and to resume Chromora after leaving it. A device PIN, pattern or password must be configured first.
+- Audited controls against Material 3 Expressive: made every text-entry field explicitly pill-shaped, simplified the Search field to an inline placeholder, and used spring-based expressive motion for navigation selection.
+- Removed the rectangular press ripple from bottom navigation and the Settings rail so only the rounded sliding selection indicator animates; renamed the Downloads destination to Saved in the bottom pill.
+- Standardized Material control shapes to full pills and rounded rating badges to match; retained rounded-rectangle shapes for content panels and image tiles.
+- Added a fluid spring animation for the bottom navigation selection and increased vertical breathing room around the active label.
+- Applied the Capriola typeface throughout the app and splash screen, bundling its SIL Open Font License text.
+- Removed the Home toolbar refresh button; double-tapping Home refreshes the feed, while a single tap on active Home still scrolls to the top.
+- Simplified Search & filters to text search, collapsed every filter group by default, and stopped Home from reloading after returning from Settings unless default filters changed.
+- Refined the Home toolbar refresh and search icons with a consistent outlined style.
+- Combined Home search and filters in one screen with a persistent search action, recent-search chips, saved presets, and collapsible filter groups. Removed the separate Home filters shortcut.
+- Reorganized live and default filters into matching expandable sections with clearer summaries, simpler sort controls, and a more discoverable resolution and ratio selector.
+- Back navigation now unwinds nested Liked pages in order: collection to collection list, collection list to Favorites, then Liked to Home. Settings, Downloads, Search entry/results and the wallpaper viewer return to their expected parent page.
+- Back button or gesture from active search results now clears the query and returns to the Home feed.
+- Keep launcher icon aliases mutually exclusive when selecting an icon and reconcile stale alias states on app startup, preventing duplicate Chromora entries.
+- Reoriented Easter egg cats from all four edges so their ears face into the app, and reduced their peek size by another 50%.
+- Refined the Easter egg kittens into smaller, inward-facing upper-face peeks with softer ears that stop at the nose, and limited the tap target to the version/build text.
+- Added seven distinct kitten peeks to the About build-number Easter egg. Each tap brings a randomly edge-positioned kitten in; a one-second pause retracts the group and resets the seven-tap sequence.
+- Kept the original launcher icon as the Default option alongside all six unlocked designs and inset adaptive foreground art to fit Android's safe area.
+- Updated the six unlocked launcher icons to use the selected glossy C artwork from the concept sheet; the About labels now wrap fully and the entire version/build row is the seven-tap target.
+- Added a seven-tap About build-number Easter egg that unlocks six selectable adaptive launcher icons, matching splash treatments and icon-specific loading animations, plus an unlock celebration.
+- Filled About with a Chromora overview, local-data note, Wallhaven attribution, and version/build identifiers.
+- Long-press wallpaper tiles in Home and search results to add them to Liked, with a heart burst animation.
+- Moved free wallpaper rotation into its own Experimental settings section.
+- Reload Home with the current saved default filters when returning from Settings.
+- Match Android status and navigation bar icon contrast to Chromora's active light or dark appearance.
+- Delayed the viewer loading indicator briefly to prevent flashes on fast cached-image loads.
+- Added an opt-in experimental two-finger rotation gesture to wallpaper positioning.
+- Added a translucent dashed rule-of-thirds grid to the wallpaper positioning preview.
+- Added pinch and slider zoom to wallpaper positioning, a screen-ratio preview, independent Home/Lock choices and bottom-aligned actions; removed the system crop option.
+- Share wallpaper links and set wallpapers using cached originals without requiring a separate download.
+- Kept the viewer's bottom panel stationary during wallpaper swipes and removed its redundant caret.
+- Redesigned the viewer with floating controls, a compact expandable details panel, prominent download/apply actions and tap-to-hide immersive mode.
+- Use Wallhaven's original-shaped thumbnails and improved tile ratios for portrait, landscape and ultrawide wallpapers, including existing saved items.
+- Made viewer swipes follow the finger, revealing cached neighboring originals and returning to the current wallpaper if the swipe falls short.
+- Prompt to restart Chromora after changing the cache limit, with an option to restart immediately or later.
+- Added 128, 256 and 512 MB image-cache limits, usage reporting and Wi-Fi-only, any-network or disabled neighbor preloading. Cache limit changes apply after restarting the app.
+- Preload permitted neighboring originals into the image cache and slide wallpaper content in the swipe direction.
+- Moved the viewer actions to the left of its top bar and Close to the right.
+- Keep the refreshing indicator in place as Home settles, preventing the pull prompt from flashing after refresh.
+- Fade in a pull-to-refresh prompt with an arrow, then show a refreshing label during the loading animation.
+- Animate the Home screen and navigation pill with the pull-to-refresh gesture, showing the spectrum loader while refreshing.
+- Center the viewer's loading bar and image error message.
+- Show the spectrum loading bar in the viewer until the full-resolution image is ready, without displaying a preview.
+- Fade out the viewer preview when the original loads so mismatched preview crops do not remain visible around it.
+- Kept the viewer preview and image area stable while details load, and faded in the original image to avoid repeated visual jumps.
+- Keep the viewer visible between wallpapers, showing the next preview immediately while its original and details load.
+- Load the original image when opening the viewer and toggle fit-to-height with a double tap.
+- Enlarged the bottom navigation pill, icons and labels and added padding for easier reading and tapping.
+- Named APKs with the app name, version and build variant, and documented release signing.
+- Extended all tabs and search behind the floating navigation pill and Android navigation bar, with scroll space for the last controls.
+- Improved button and active-state contrast across themes in bottom navigation and Settings, and made the bottom pill smaller.
+- Added a positioning preview with Home, Lock and Both wallpaper targets and a system crop fallback.
+- Added the Downloads destination with queued work, cancellation, saved-image open/share/delete, notifications and WorkManager-backed retries.
+- Added local recent-search history with clearing, saved filter presets, restored search state and an SFW offline feed cache.
+- Added local collection tools and guarded sensitive downloads; Wallhaven user collections remain deferred.
+- Made the custom accent update live while dragging, saving the final hue on release.
+- Resized the adaptive launcher foreground and monochrome icon to keep the full logo inside circular launcher masks.
+- Added download progress and completion notifications, with an Android notification-permission request when starting a download.
+- Added the Spectrum Fold logo and matching splash typography to the Home header.
+- Added the Spectrum Fold adaptive launcher icon, matching Android launch screen and startup loading animation.
+- Refined Cyberpunk dark colors and removed the redundant Settings close button.
+- Gave every color preset coordinated surfaces and accents, added palette swatches, and redesigned Cyberpunk in light and dark modes.
+- Shortened the settings rail and deferred theme file controls and account date formatting until needed.
+- Placed Wallhaven account controls directly in Settings and narrowed the category rail while retaining 48 dp touch targets.
+- Organized Settings into sections with a floating category rail that can be moved to either side; added an About placeholder.
+- Added pull-to-refresh for Home while retaining the current feed during the request; tapping the active Home tab only scrolls to the top.
+- Moved scroll-to-top to a second tap on the active Home tab and removed the separate button.
+- Made the go-to-top button circular and aligned it above the floating navigation pill.
+- Kept Refresh, Search and Filters as compact header icons at every scroll position.
+- Extended Home and Liked grids behind Android's bottom navigation area.
+- Extended Home and Liked wallpaper grids behind the floating navigation pill.
+- Moved Settings access fully to the bottom navigation and made the Chromora header a plain label.
+- Added a floating Home, Liked and Settings navigation pill; moved Home out of the feed header.
+- Added device-local favorites with Room-backed metadata snapshots, a Liked screen, and a viewer favorite action.
+- Removed SFW image badges and changed rating filters to use neutral unselected buttons and colored selected buttons.
+- Changed sensitive thumbnails to use configurable heavy blur and colored borders, opening directly in the viewer; color-coded content ratings.
+- Reorganized resolution filters into at-least and exact modes with ratio-grouped presets, portrait options and optional custom dimensions; grouped aspect ratios by orientation.
+- Added opt-in purity filters, privacy concealment and reveal controls, protected sensitive previews, and automatic removal of NSFW defaults when the API key is removed or rejected.
+- Added custom accent hue, surface tones, thumbnail elevation and credential-free theme import/export.
+- Expanded Settings with persistent appearance, color presets, feed layout, motion, default filters and image-cache controls.
+- Changed Home's expanded and compact controls to solid theme-colored buttons.
+- Kept verified account keys visible in a disabled masked field and grouped recheck and removal actions.
+- Added green verified and red error outlines to the Wallhaven API-key field.
+- Added a Settings menu accessible by tapping the Chromora name and moved Wallhaven account setup into it.
+- Renamed Latest to Home and added optional Wallhaven key verification and Keystore-backed encrypted storage.
+- Animated the feed header between outlined text buttons and outlined icon buttons, with reduced list item churn.
+- Streamlined the feed header with a scroll-aware compact icon bar.
+- Added pinch-to-zoom and panning in the viewer, loading the original image only for fit-height or zoom, with bounded decoding.
+- Moved sharing into the viewer header, simplified the action bar and enabled horizontal panning in fit-height mode.
+- Added fit-height preview and streamlined viewer actions with accessible icons.
+- Arranged wallpaper tags in a single horizontally scrolling row, with color-coded purity and accessible labels.
+- Fixed original-image validation so completed downloads are saved and can be shared or set as wallpaper.
+- Added clickable, purity-labeled tag chips that search Wallhaven by exact tag ID.
+- Added an initial wallpaper detail viewer, navigation between loaded results, SFW original downloads, sharing and Android's wallpaper crop-and-set flow.
+- Added an optional color wheel with brightness and snapping to supported Wallhaven colors; the color list remains the default.
+- Streamlined sorting and grouped the color palette into named families with a selected-shade preview.
+- Added a go-to-top button that appears when the wallpaper feed is scrolled down.
+- Replaced typed resolution and ratio filters with selectable options and color codes with accessible palette swatches.
+- Added initial search modes and Wallhaven category, sort, size, ratio and color filters; tag lookup degrades to a clear text-search alternative.
+- Changed the wallpaper feed to a staggered grid to reduce gaps between different image sizes.
+- Added an initial live SFW Wallhaven feed, pagination, refresh, retry, fail-closed thumbnail handling and API contract tests.
+- Started Android project with Compose, Material 3, Hilt configuration, and adaptive W launcher icon.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+- Added Reset all to Search & filters to clear the query and restore default filters while preserving recent searches and saved presets.
+- Retro now uses an aged instant-photo paper texture behind its C in the launcher icon, icon picker and in-app splash; its system splash keeps a matching warm-paper background.
+
