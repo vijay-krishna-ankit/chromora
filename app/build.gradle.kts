@@ -17,7 +17,11 @@ val hasReleaseSigning = listOf(
 
 android {
     namespace = "com.chromora.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     defaultConfig {
         applicationId = "com.chromora.app"
         minSdk = 31
