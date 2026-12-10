@@ -62,6 +62,8 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 Remote favorites and collections writes are not provided by the documented API. Production readiness also requires device testing, current policy review and asset licensing review.
 
+Documentation: The README includes emulator screenshots of Home, Search & filters, Settings and Appearance (Home wallpaper artwork is replaced with placeholders); build and release instructions are in `docs/BUILDING.md`. These screenshots do not replace pending Play listing or device verification.
+
 ## First-release follow-up
 
 - Current app version: 0.1.3 (version code 4). The release workflow automatically increments the patch and version code for each release.
@@ -80,7 +82,3 @@ Remote favorites and collections writes are not provided by the documented API. 
 
 
 Performance note (24 November 2026): The earlier animated feed header was replaced by a permanent compact header; the feed uses list content types. Debug-build emulator smoke checks showed uneven frame times on its 60 Hz display; release-build profiling on physical 120 Hz hardware remains pending. No 120 Hz performance claim has been established.
-
-
-
-
