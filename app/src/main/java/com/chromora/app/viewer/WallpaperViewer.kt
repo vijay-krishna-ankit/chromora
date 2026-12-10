@@ -6,6 +6,7 @@ import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +24,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -40,6 +42,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
@@ -57,9 +60,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import coil3.compose.asPainter
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
 import com.chromora.app.data.MediaPolicy
+import com.chromora.app.data.originalThumbnailUrl
+import com.chromora.app.data.fallbackThumbnailUrl
 import com.chromora.app.data.PrivacyOptions
 import com.chromora.app.settings.AppSettings
 import com.chromora.app.privacy.ProtectedImageGate
@@ -78,6 +86,31 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
+private data class ViewerImageKey(val id: String, val source: Any)
+
+/** Draw only previously cached thumbnails; never start a new remote preview request here. */
+@Composable
+internal fun ViewerCachedThumbnail(wallpaper: Wallpaper, contentScale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center) {
+    val context = LocalContext.current
+    val preferred = originalThumbnailUrl(wallpaper.thumbnail, wallpaper.id)
+    val candidates = remember(wallpaper.id, wallpaper.thumbnail) {
+        listOfNotNull(preferred, wallpaper.thumbnail, fallbackThumbnailUrl(preferred, wallpaper.id)).distinct()
+    }
+    val memory = SingletonImageLoader.get(context).memoryCache
+    val cached = candidates.firstNotNullOfOrNull { memory?.get(MemoryCache.Key(it))?.image }
+    if (cached != null) {
+        Image(cached.asPainter(context), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment)
+    } else if (candidates.isNotEmpty()) {
+        var index by remember(candidates) { mutableIntStateOf(0) }
+        val request = remember(context, candidates, index) {
+            ImageRequest.Builder(context).data(candidates[index]).networkCachePolicy(CachePolicy.DISABLED)
+                .diskCachePolicy(CachePolicy.READ_ONLY).build()
+        }
+        AsyncImage(model = request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment,
+            onError = { if (index < candidates.lastIndex) index++ })
+    }
+}
+
 @Composable
 fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, allowNsfw: Boolean,
     isFavorite: Boolean, onToggleFavorite: (Wallpaper) -> Unit, favoriteError: String?, collections: List<LocalCollectionEntity>,
@@ -89,6 +122,9 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     val state = modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
     val haptics = rememberChromoraHaptics()
     val context = LocalContext.current
+    // Keep the current and previous decoded images across the page handoff. Coil's
+    // memory cache can evict large originals before a newly composed request runs.
+    val displayedImages = remember { LruCache<ViewerImageKey, Painter>(2) }
     LaunchedEffect(id, state.downloading) { if (!state.downloading) model.open(id, items.firstOrNull { it.id == id }) }
     val detail = state.detail ?: model.cachedDetail(id) ?: items.firstOrNull { it.id == id }?.let {
         WallpaperDetail(it, null, null, null, null, null, emptyList())
@@ -188,13 +224,29 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
                             ProtectedImageGate(purity = neighborPurity, allowed = true, options = privacy, viewer = true) {
                                 if (neighborImage != null) {
-                                    val request = remember(context, neighborImage) { ImageRequest.Builder(context).data(neighborImage).size(coil3.size.Size.ORIGINAL)
+                                    val imageKey = ViewerImageKey(neighbor.id, neighborImage)
+                                    val displayed = displayedImages.get(imageKey) ?: model.preparedImage(neighbor.id, neighborImage)?.asPainter(context)
+                                    if (displayed != null) {
+                                        SideEffect { displayedImages.put(imageKey, displayed) }
+                                        Image(painter = displayed, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                    } else {
+                                    ViewerCachedThumbnail(neighbor)
+                                    val revision = model.preloadRevision(neighbor.id)
+                                    var loaded by remember(neighbor.id, neighborImage) { mutableStateOf(false) }
+                                    var attempt by remember(neighbor.id, neighborImage) { mutableIntStateOf(revision) }
+                                    LaunchedEffect(revision) { if (!loaded) attempt = revision }
+                                    val request = remember(context, neighborImage, attempt) { ImageRequest.Builder(context).data(neighborImage).size(coil3.size.Size.ORIGINAL).scale(coil3.size.Scale.FIT)
                                         .networkCachePolicy(CachePolicy.DISABLED).diskCachePolicy(CachePolicy.READ_ONLY).memoryCachePolicy(CachePolicy.ENABLED).build() }
-                                    var loaded by remember(neighbor.id, neighborUrl) { mutableStateOf(false) }
-                                    AsyncImage(model = request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                                        onLoading = { loaded = false }, onSuccess = { loaded = true }, onError = { loaded = false })
+                                    key(neighbor.id, attempt) {
+                                        AsyncImage(model = request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                                            onLoading = { loaded = false }, onSuccess = { displayedImages.put(imageKey, it.painter); loaded = true }, onError = { loaded = false })
+                                    }
                                     DelayedViewerLoadingBar(!loaded, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
-                                } else DelayedViewerLoadingBar(true, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
+                                    }
+                                } else {
+                                    ViewerCachedThumbnail(neighbor)
+                                    DelayedViewerLoadingBar(true, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
+                                }
                             }
                         }
                     }
@@ -253,30 +305,36 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         }, contentAlignment = Alignment.Center) {
                         ProtectedImageGate(purity = detail.wallpaper.purity, allowed = true, options = privacy,
                             viewer = true) {
-                        if (imageSource != null) {
-                            val viewerScale = remember(fitHeight, zoom) {
-                                object : ContentScale {
-                                    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
-                                        val base = if (fitHeight) dstSize.height / srcSize.height else minOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height)
-                                        return ScaleFactor(base * zoom, base * zoom)
-                                    }
+                        val viewerScale = remember(fitHeight, zoom) {
+                            object : ContentScale {
+                                override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+                                    val base = if (fitHeight) dstSize.height / srcSize.height else minOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height)
+                                    return ScaleFactor(base * zoom, base * zoom)
                                 }
                             }
-                            val imageAlignment = BiasAlignment(if (limits.x > 0f) (-panX / limits.x).coerceIn(-1f, 1f) else 0f, if (limits.y > 0f) (-panY / limits.y).coerceIn(-1f, 1f) else 0f)
+                        }
+                        val imageAlignment = BiasAlignment(if (limits.x > 0f) (-panX / limits.x).coerceIn(-1f, 1f) else 0f, if (limits.y > 0f) (-panY / limits.y).coerceIn(-1f, 1f) else 0f)
+                        val thumbnailWallpaper = items.firstOrNull { it.id == id } ?: detail.wallpaper
+                        if (imageSource != null) {
+                            val imageKey = ViewerImageKey(id, imageSource)
+                            val displayed = displayedImages.get(imageKey) ?: model.preparedImage(id, imageSource)?.asPainter(context)
+                            if (displayed != null) Image(painter = displayed, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = viewerScale, alignment = imageAlignment)
+                            else ViewerCachedThumbnail(thumbnailWallpaper, viewerScale, imageAlignment)
                             var loadingOriginal by remember(id, imageSource) { mutableStateOf(true) }
                             var originalFailed by remember(id, imageSource) { mutableStateOf(false) }
                             var retryOriginal by remember(id, imageSource) { mutableIntStateOf(0) }
                             key(id, imageSource, retryOriginal) {
-                                val request = remember(context, imageSource) { ImageRequest.Builder(context).data(imageSource).size(coil3.size.Size.ORIGINAL).build() }
+                                val request = remember(context, imageSource) { ImageRequest.Builder(context).data(imageSource).size(coil3.size.Size.ORIGINAL).scale(coil3.size.Scale.FIT).build() }
                                 AsyncImage(model = request, contentDescription = "Wallpaper $id", modifier = Modifier.fillMaxSize(), contentScale = viewerScale, alignment = imageAlignment,
-                                    onLoading = { loadingOriginal = true; originalFailed = false }, onSuccess = { loadingOriginal = false }, onError = { loadingOriginal = false; originalFailed = true })
+                                    onLoading = { loadingOriginal = true; originalFailed = false }, onSuccess = { displayedImages.put(imageKey, it.painter); loadingOriginal = false }, onError = { loadingOriginal = false; originalFailed = displayed == null })
                             }
-                            DelayedViewerLoadingBar(loadingOriginal, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
+                            DelayedViewerLoadingBar(loadingOriginal && displayed == null, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
                             if (originalFailed) Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Full-resolution image unavailable.", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { loadingOriginal = true; originalFailed = false; retryOriginal++ }) { Text("Retry") }
                             }
                         } else {
+                            ViewerCachedThumbnail(thumbnailWallpaper, viewerScale, imageAlignment)
                             if (state.loading) DelayedViewerLoadingBar(true, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
                             else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center).padding(24.dp)) {
                                 Text("Full-resolution image unavailable.")
