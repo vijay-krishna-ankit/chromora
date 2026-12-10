@@ -2,6 +2,10 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- About links to GitHub Issues for manual bug reports. A future improvement could use a GitHub issue form or prefilled link for reproducible steps and app/device version, with explicit user review before submitting any diagnostic information; no credentials or private data should be sent automatically.
+
+- The repository includes a static GitHub Pages landing page and deployment workflow; publication requires enabling GitHub Actions as the Pages source and a successful workflow run.
+
 - The Compose interface and splash screen use the bundled Lexend typeface; its SIL Open Font License attribution is included in `LICENSES/Lexend-OFL.txt`. The supplied transparent petal artwork is the shared source for launcher icons, app headers, splash screens, monochrome icons and Easter egg variants; themed hue treatments preserve the exact silhouette and scale.
 
 - M0 foundation: Compose, Material 3, Hilt and layered Chromora fan adaptive icon with matching startup splash. User confirmed the earlier foundation screen launched on an API 37 phone emulator. Tablet, landscape and accessibility checks remain pending.

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Added a Report a bug button in About that opens the project's GitHub Issues page.
+- Added the Chromora mark to the top of the README.
+- Added a responsive project landing page and GitHub Pages deployment workflow.
+- Added a branded GitHub repository social preview image.
 - Streamlined the README, added emulator screenshots, and moved build and release instructions to a dedicated guide.
 - Keep Search usable with the keyboard open or in short windows, measure tab transitions from the actual app window, and expose the active tab to accessibility services.
 - Show the wallpaper viewer in the main app window so switching foldable displays cannot expose the feed underneath a separate viewer window.
