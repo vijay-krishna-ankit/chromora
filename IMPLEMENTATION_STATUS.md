@@ -2,6 +2,8 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Pull requests run all configured app unit tests through GitHub Actions; the debug variant currently provides the unit-test task.
+
 - Viewer preloading prepares a screen-sized preview for the next eligible wallpaper, including Sketchy and authenticated NSFW, and warms the disk cache for other neighbors. The two most recently displayed images are retained for swipe handoffs. Swipe continuity and large-image memory use need device verification.
 - The viewer retains a prepared neighbor preview across its handoff and can show a cached thumbnail while an original is loading. Both paths pass through the shared privacy gate; visual transition checks remain pending.
 - Secure-window protection is applied only when its flag changes, avoiding redundant window updates while sensitive viewer images load. The transition still needs device verification.
