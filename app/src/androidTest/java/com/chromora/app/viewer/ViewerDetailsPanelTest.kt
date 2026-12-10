@@ -28,7 +28,7 @@ class ViewerDetailsPanelTest {
             MaterialTheme {
                 ViewerDetailsPanel(detail = detail, state = ViewerState(savedUri = if (downloaded) Uri.parse("content://test/image") else null),
                     expanded = expanded, onExpandedChange = { expanded = it }, fitHeight = false, onFit = {},
-                    safe = true, originalAvailable = true, favoriteError = null, animate = false, preparingApply = false,
+                    safe = true, originalAvailable = true, downloaded = downloaded, favoriteError = null, animate = false, preparingApply = false,
                     onDownload = { downloaded = true }, onApply = { applied = true }, onTagSearch = {}, onRetry = {})
             }
         }

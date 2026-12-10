@@ -3,6 +3,7 @@ package com.chromora.app.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import com.chromora.app.saved.SavedRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +45,7 @@ class SettingsRailPersistenceTest {
         try {
             val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(dataJob + Dispatchers.IO), produceFile = { file })
             val repo = SettingsRepository(store)
-            val model = SettingsViewModel(repo, ImageCacheSettings(context), context)
+            val model = SettingsViewModel(repo, ImageCacheSettings(context), SavedRepository(context), context)
             viewModels.put("settings", model)
             model.previewCustomHue(120)
             assertEquals(120, model.huePreview.value)

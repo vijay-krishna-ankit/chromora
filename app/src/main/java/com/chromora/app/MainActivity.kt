@@ -24,6 +24,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -34,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -62,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
@@ -149,14 +153,41 @@ class MainActivity : FragmentActivity() {
     private val showingRecentsCover = mutableStateOf(false)
     private var authPromptActive = false
     private var needsUnlockOnResume = false
+    private var contentRequiresSecureWindow = false
+    private var pendingSecureClear: Runnable? = null
+    private var recentsCoverReady = false
+
+    private fun setContentWindowProtection(required: Boolean) {
+        contentRequiresSecureWindow = required
+        updateAppLockPrivacy()
+    }
+
+    private fun requiresSecureWindow(): Boolean {
+        if (recentsCoverReady && showingRecentsCover.value && appLockEnabledState.value) return false
+        return contentRequiresSecureWindow || (appLockEnabledState.value &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !appUnlockedState.value))
+    }
 
     private fun updateAppLockPrivacy() {
-        val enabled = appLockEnabledState.value
-        // Overview should capture the lock cover instead of reusing an older task snapshot.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(true)
-        val keepSecureWindow = enabled && (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !appUnlockedState.value)
-        if (keepSecureWindow) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (requiresSecureWindow()) {
+            pendingSecureClear?.let { window.decorView.viewTreeObserver.unregisterFrameCommitCallback(it) }
+            pendingSecureClear = null
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else if (pendingSecureClear == null && window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+            // Retain protection until the replacement frame has been submitted to the renderer.
+            val decor = window.decorView
+            if (!decor.isHardwareAccelerated) return
+            val request = object : Runnable {
+                override fun run() {
+                    if (pendingSecureClear !== this) return
+                    pendingSecureClear = null
+                    if (!requiresSecureWindow()) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+            pendingSecureClear = request
+            decor.viewTreeObserver.registerFrameCommitCallback(request)
+            decor.invalidate()
+        }
     }
 
     private fun observeInitialAppLock(enabled: Boolean) {
@@ -242,6 +273,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         if (appLockEnabledState.value) {
+            recentsCoverReady = false
             showingRecentsCover.value = false
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             if (needsUnlockOnResume && !authPromptActive) {
@@ -253,9 +285,13 @@ class MainActivity : FragmentActivity() {
 
     private fun coverBeforeLeaving() {
         if (!appLockEnabledState.value || authPromptActive) return
+        if (!showingRecentsCover.value) {
+            recentsCoverReady = false
+        }
         appUnlockedState.value = false
         needsUnlockOnResume = true
         showingRecentsCover.value = true
+        if (!recentsCoverReady) updateAppLockPrivacy()
     }
 
     override fun onUserLeaveHint() {
@@ -285,8 +321,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             SideEffect {
                 if (showingRecentsCover.value && appLockEnabledState.value) {
-                    // Compose has committed the lock screen in place of private content.
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    recentsCoverReady = true
+                    updateAppLockPrivacy()
                 }
             }
             val settingsModel: SettingsViewModel = viewModel()
@@ -297,6 +333,7 @@ class MainActivity : FragmentActivity() {
             val exploreState by exploreModel.state.collectAsStateWithLifecycle()
             var splashTimedOut by remember { mutableStateOf(false) }
             var startupFinished by rememberSaveable { mutableStateOf(false) }
+            var viewerId by rememberSaveable { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) { delay(2500); splashTimedOut = true }
             LaunchedEffect(exploreState.page, exploreState.error, splashTimedOut) {
                 if (!showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)) startupFinished = true
@@ -304,7 +341,11 @@ class MainActivity : FragmentActivity() {
             val showSplash = !startupFinished && showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)
             LaunchedEffect(initialSettings) { initialSettings?.let { observeInitialAppLock(it.appLockEnabled) } }
             ChromoraTheme(if (huePreview != null && settings.palette == "Custom") settings.copy(customHue = huePreview!!) else settings,
-                systemBarsLightOverride = if (showSplash) settings.selectedAppIcon !in listOf(1, 2, 3) else null) {
+                systemBarsLightOverride = when {
+                    showSplash -> settings.selectedAppIcon !in listOf(1, 2, 3)
+                    viewerId != null && appLockSettingInitialized.value && appUnlockedState.value -> false
+                    else -> null
+                }) {
                 if (!appLockSettingInitialized.value) {
                     ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
                 } else if (appLockEnabledState.value && !appUnlockedState.value) {
@@ -312,6 +353,8 @@ class MainActivity : FragmentActivity() {
                 } else if (showSplash) ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
                 else ExploreScreen(settings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
                     onDeepLinkConsumed = { id -> if (pendingDeepLink.value == id) pendingDeepLink.value = null },
+                    viewerId = viewerId, onViewerIdChange = { viewerId = it },
+                    setWindowProtection = ::setContentWindowProtection,
                     onAppLockChange = { enabled -> requestAppLockChange(enabled, settingsModel) })
             }
         }
@@ -402,7 +445,8 @@ private fun ChromoraTheme(settings: AppSettings, systemBarsLightOverride: Boolea
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewModel, model: ExploreViewModel = viewModel(), deepLinkId: String? = null, onDeepLinkConsumed: (String) -> Unit = {}, onAppLockChange: (Boolean) -> Unit) {
+private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewModel, model: ExploreViewModel = viewModel(), deepLinkId: String? = null, onDeepLinkConsumed: (String) -> Unit = {},
+    viewerId: String?, onViewerIdChange: (String?) -> Unit, setWindowProtection: (Boolean) -> Unit, onAppLockChange: (Boolean) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val initialSettings by settingsModel.initialSettings.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -441,24 +485,17 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     var settingsDefaultsAtOpen by remember { mutableStateOf(settings.defaultFilters) }
     var settingsDefaultsChanged by remember { mutableStateOf(false) }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
-    val activity = LocalActivity.current
     val hasSensitiveItems = (settingsOpen && settingsSection == SettingsSection.ACCOUNT) ||
         (if (savedOpen) favorites else state.items).any { it.purity != Purity.SFW } ||
         (savedOpen && downloadedImages.any { it.purity != Purity.SFW })
     LaunchedEffect(account.busy, account.connected, state.filters.nsfw) { if (!account.busy && !account.connected && state.filters.nsfw) model.removeNsfw() }
-    DisposableEffect(activity, hasSensitiveItems) {
-        val wasSecure = activity?.window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
-        if (hasSensitiveItems) activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (hasSensitiveItems && !wasSecure) activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var viewerItems by remember { mutableStateOf<List<Wallpaper>?>(null) }
-    var viewerId by rememberSaveable { mutableStateOf<String?>(null) }
     var viewerSavedUris by remember { mutableStateOf<Map<String, android.net.Uri>>(emptyMap()) }
     LaunchedEffect(deepLinkId) {
         val id = deepLinkId ?: return@LaunchedEffect
         savedOpen = false; settingsOpen = false; searchOpen = false
-        viewerItems = null; viewerSavedUris = emptyMap(); viewerId = id
+        viewerItems = null; viewerSavedUris = emptyMap(); onViewerIdChange(id)
         onDeepLinkConsumed(id)
     }
     LaunchedEffect(settingsOpen, settings.defaultFilters) {
@@ -515,7 +552,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     val density = LocalDensity.current
     val homeVisible = !settingsOpen && !searchOpen && !savedOpen
     val selectedTab = when { settingsOpen -> "Settings"; savedOpen -> "Library"; else -> "Home" }
-    val pageWidthPx = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    var pageWidthPx by remember { mutableStateOf(0f) }
+    val searchKeyboardVisible = searchOpen && WindowInsets.ime.getBottom(density) > 0
     fun navigateToTab(tab: String, widthPx: Float) {
         val tabs = listOf("Home", "Library", "Settings")
         val current = tabs.indexOf(selectedTab)
@@ -528,16 +566,26 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         }
     }
     val pullDistancePx = with(density) { 80.dp.toPx() }
-    LaunchedEffect(state.generation) { gridState.scrollToItem(0) }
+    var displayedGeneration by rememberSaveable { mutableStateOf(state.generation) }
+    LaunchedEffect(state.generation) {
+        if (displayedGeneration != state.generation) {
+            gridState.scrollToItem(0)
+            displayedGeneration = state.generation
+        }
+    }
     val nearEnd by remember { derivedStateOf {
         val info = gridState.layoutInfo
         info.totalItemsCount > 0 && (info.visibleItemsInfo.maxOfOrNull { it.index } ?: 0) >= info.totalItemsCount - 4
     } }
-    LaunchedEffect(nearEnd, state.loading, state.refreshing, state.error, state.page, scrollingHome) {
-        if (nearEnd && !scrollingHome && !state.loading && !state.refreshing && state.error == null && state.items.isNotEmpty()) model.loadNext()
+    LaunchedEffect(homeVisible, viewerId, nearEnd, state.loading, state.refreshing, state.error, state.page, scrollingHome) {
+        if (homeVisible && viewerId == null && nearEnd && !scrollingHome && !state.loading &&
+            !state.refreshing && state.error == null && state.items.isNotEmpty()) model.loadNext()
     }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-      Box(Modifier.fillMaxSize()) {
+    val browseState = rememberSaveableStateHolder()
+    if (viewerId == null) browseState.SaveableStateProvider("browse") {
+      SideEffect { setWindowProtection(hasSensitiveItems) }
+      Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+      Box(Modifier.fillMaxSize().onSizeChanged { pageWidthPx = it.width.toFloat() }) {
         val contentInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         if (homeVisible && (showPullPrompt || state.refreshing || refreshIndicatorActive)) {
             Box(Modifier.align(Alignment.TopCenter).then(contentInsets).fillMaxWidth().height(80.dp)
@@ -556,8 +604,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             }
         }
         Column(Modifier.fillMaxSize()
-            .pointerInput(selectedTab, searchOpen, viewerId) {
-                if (searchOpen || viewerId != null) return@pointerInput
+            .pointerInput(selectedTab, searchOpen) {
+                if (searchOpen) return@pointerInput
                 var dragDistance = 0f
                 var startInsidePage = false
                 val edgeInset = 24.dp.toPx()
@@ -594,7 +642,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     onClose = { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
             } else if (savedOpen) {
                 LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom) { wallpaper, items, uris ->
-                    viewerItems = items; viewerSavedUris = uris; viewerId = wallpaper.id
+                    viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
                 }
             } else {
             FeedHeader(
@@ -623,7 +671,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp + navigationBottom),
                     horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
                     items(state.items, key = { it.id }, contentType = { "wallpaper" }) { wallpaper -> WallpaperTile(wallpaper, settings, state.filters, privacy, account.connected,
-                        onClick = { viewerItems = state.items; viewerSavedUris = emptyMap(); viewerId = wallpaper.id }, onLike = savedModel::addFavorite) }
+                        onClick = { viewerItems = state.items; viewerSavedUris = emptyMap(); onViewerIdChange(wallpaper.id) }, onLike = savedModel::addFavorite) }
                     if (state.loading) item(key = "loading", contentType = "loading", span = StaggeredGridItemSpan.FullLine) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ChromoraLoadingBar(settings.motion != "Off", iconTheme = settings.selectedAppIcon) }
                     }
@@ -639,7 +687,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             }
             }
         }
-        BottomPill(selected = if (settingsOpen) "Settings" else if (savedOpen) "Library" else "Home",
+        if (!searchKeyboardVisible) BottomPill(selected = if (settingsOpen) "Settings" else if (savedOpen) "Library" else "Home",
             onHome = {
                 if (!savedOpen && !settingsOpen && !searchOpen) {
                     val alreadyAtTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
@@ -678,12 +726,14 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             dismissButton = { TextButton(onClick = { settingsModel.downloadFolder(null); showDownloadSetup = false }) { Text("Use default") } }
         )
       }
+      }
     }
     viewerId?.let { id -> WallpaperViewer(id = id, items = viewerItems ?: state.items, settings = settings, allowNsfw = account.connected,
         isFavorite = favorites.any { it.id == id }, onToggleFavorite = savedModel::toggle, favoriteError = savedError,
         collections = collections, onAddToCollection = savedModel::addToCollection,
-        onSelect = { viewerId = it }, onClose = { viewerId = null; viewerItems = null; viewerSavedUris = emptyMap() },
-        onTagSearch = { tag -> viewerId = null; savedOpen = false; viewerSavedUris = emptyMap(); model.searchTag(tag) },
+        onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); viewerItems = null; viewerSavedUris = emptyMap() },
+        onTagSearch = { tag -> onViewerIdChange(null); savedOpen = false; viewerSavedUris = emptyMap(); model.searchTag(tag) },
+        setWindowProtection = setWindowProtection,
         savedItemUri = viewerSavedUris[id] ?: downloadedImageUris[id], savedItemUris = downloadedImageUris + viewerSavedUris) }
 }
 @Composable
@@ -705,7 +755,7 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
                 modifier = Modifier.offset(x = highlightOffset).width(segmentWidth).fillMaxHeight(),
                 shape = RoundedCornerShape(50), color = selectedColor
             ) {}
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().selectableGroup()) {
                 choices.forEach { (name, icon, action) ->
                     val active = selected == name
                     val itemContentColor by animateColorAsState(
@@ -713,9 +763,11 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
                         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh),
                         label = "$name navigation content"
                     )
-                    val clickModifier = Modifier.clickable(interactionSource = null, indication = null, role = Role.Tab, onClick = { haptics.click(); action() })
-                    Column(Modifier.weight(1f).then(clickModifier)
-                        .semantics { contentDescription = if (active) "$name, selected" else name }
+                    Column(Modifier.weight(1f)
+                        .selectable(selected = active, interactionSource = null, indication = null, role = Role.Tab) {
+                            haptics.click()
+                            action()
+                        }
                         .heightIn(min = 64.dp).padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         CompositionLocalProvider(LocalContentColor provides itemContentColor) {

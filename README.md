@@ -4,6 +4,8 @@ Chromora opens shared `https://wallhaven.cc/w/{id}` wallpaper links directly in 
 
 Native Android wallpaper discovery, in early development. Open this folder in Android Studio, allow Gradle sync, and run the `app` configuration on an Android 12 (API 31) or newer emulator or device. Install Android SDK Platform 37 and use a JDK 17 or newer (Android Studio's bundled JDK works).
 
+Foldable support is in progress. Home and Library adjust their grid columns to the available width. The Compose activity handles screen size and orientation changes, and saves search and filter edits and Home's scroll position for recreation. Search scrolls to its submit action in short windows and gives the keyboard space when it opens. The wallpaper viewer replaces the feed inside the same activity window during display changes. Hinge, accessibility, and visual transition behavior still need further verification.
+
 Chromora opens with its layered color-fan icon and a short startup loading screen. The animation is indeterminate, follows motion settings, and gives way to the feed or an error as soon as startup is ready.
 
 Chromora uses the Lexend typeface throughout its Compose interface, including the splash screen. The font is bundled for offline use under the SIL Open Font License; its license and attribution are in `LICENSES/Lexend-OFL.txt`.

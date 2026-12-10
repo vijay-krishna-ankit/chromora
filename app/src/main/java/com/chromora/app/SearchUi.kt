@@ -18,9 +18,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +53,16 @@ import com.chromora.app.explore.ExploreViewModel
 import com.chromora.app.settings.SettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+// Preserve unsubmitted edits when the activity is recreated, including on fold/unfold.
+internal val filtersSaver = listSaver<Filters, Any>(
+    save = { listOf(it.general, it.anime, it.people, it.sfw, it.sketchy, it.nsfw,
+        it.sorting, it.order, it.topRange, it.minimum, it.resolutions, it.ratios, it.color) },
+    restore = { Filters(it[0] as Boolean, it[1] as Boolean, it[2] as Boolean,
+        it[3] as Boolean, it[4] as Boolean, it[5] as Boolean, it[6] as String,
+        it[7] as String, it[8] as String, it[9] as String, it[10] as String,
+        it[11] as String, it[12] as String) }
+)
+
 @Composable
 fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: SettingsViewModel, onClose: () -> Unit, onResults: () -> Unit) {
     val haptics = rememberChromoraHaptics()
@@ -59,11 +71,12 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
     val historyError by model.historyError.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var showPresets by remember { mutableStateOf(false) }
-    val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val mode = SearchMode.TEXT
     val hint = "Search wallpapers"
     var draft by remember(mode) { mutableStateOf(model.draft(mode)) }
-    var filters by remember { mutableStateOf(if (allowNsfw) state.filters else state.filters.withoutNsfw()) }
+    var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(if (allowNsfw) state.filters else state.filters.withoutNsfw()) }
+    LaunchedEffect(allowNsfw) { if (!allowNsfw) filters = filters.withoutNsfw() }
     var error by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onClose)
     fun submit() {
@@ -78,7 +91,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
         filters = Filters()
         error = null
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Search & filters", style = MaterialTheme.typography.headlineSmall)
@@ -114,19 +127,17 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("Refine results", style = MaterialTheme.typography.titleLarge)
                     Text("Filters are combined with your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { resetAll() }) { Text("Reset all") }
             }
             FilterSections(filters, { filters = it; error = null }, allowNsfw)
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 92.dp + navigationBottom), horizontalArrangement = Arrangement.End) {
             Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (draft.isBlank()) "Show wallpapers" else "Search wallpapers")
             }
+            if (!keyboardVisible) Spacer(Modifier.height(80.dp))
         }
     }
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Clear search history?") },
@@ -141,7 +152,8 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
 fun FilterDialog(initial: Filters, onDismiss: () -> Unit, allowNsfw: Boolean, settingsModel: SettingsViewModel,
     onApply: (Filters) -> String?, title: String = "Filters", actionLabel: String = "Apply filters", description: String = "Choose what appears in your wallpaper feed.") {
     val haptics = rememberChromoraHaptics()
-    var filters by remember { mutableStateOf(if (allowNsfw) initial else initial.withoutNsfw()) }
+    var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(if (allowNsfw) initial else initial.withoutNsfw()) }
+    LaunchedEffect(allowNsfw) { if (!allowNsfw) filters = filters.withoutNsfw() }
     var error by remember { mutableStateOf<String?>(null) }
     var showPresets by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
