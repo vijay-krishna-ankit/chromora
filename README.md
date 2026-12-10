@@ -42,7 +42,7 @@ Pull requests run all configured app unit tests with `./gradlew :app:test` (curr
 
 ## Project documentation
 
-- [GitHub Pages site](docs/index.html) — the project landing page; its workflow publishes the `docs` directory from `main`.
+- [GitHub Pages site](docs/index.html) — the project landing page; its workflow uploads and publishes the `docs` directory from `main` in separate jobs.
 - [Repository social preview](docs/social-preview.png) — upload under GitHub repository Settings → Social preview.
 - [Building and releasing](docs/BUILDING.md) — APKs, signing and GitHub Actions.
 - [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, known limitations and outstanding device checks.

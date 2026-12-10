@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Separate Pages artifact upload and deployment into dependent jobs to reduce artifact lookup failures.
 - Added an app unit-test check for pull requests.
 - Preserve incoming previews across swipe handoffs and show cached thumbnails while viewer images are loading.
 - Avoid repeatedly reapplying secure-window protection while a sensitive wallpaper loads or the viewer recomposes.
