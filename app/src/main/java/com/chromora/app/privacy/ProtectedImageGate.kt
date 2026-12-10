@@ -31,7 +31,8 @@ fun ProtectedImageGate(purity: Purity, allowed: Boolean, options: PrivacyOptions
     val interaction = if ((onOpen != null || onLongClick != null) && (allowed || purity == Purity.UNKNOWN))
         Modifier.combinedClickable(onClickLabel = "Open wallpaper", onClick = { onOpen?.invoke() },
             onLongClickLabel = if (onLongClick != null) "Add to Liked" else null, onLongClick = onLongClick) else Modifier
-    Box(Modifier.fillMaxSize().then(interaction)) {
+    val displayModifier = privacyDisplayRegion(purity != Purity.SFW && presentation != MediaPresentation.HIDDEN)
+    Box(Modifier.fillMaxSize().then(displayModifier).then(interaction)) {
         when (presentation) {
             MediaPresentation.HIDDEN -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)
                 .semantics { contentDescription = if (purity == Purity.UNKNOWN) "Unknown rating, image hidden" else "Excluded by content filters" }

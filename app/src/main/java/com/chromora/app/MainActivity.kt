@@ -104,6 +104,7 @@ import com.chromora.app.explore.ExploreViewModel
 import com.chromora.app.viewer.WallpaperViewer
 import com.chromora.app.account.AccountViewModel
 import com.chromora.app.privacy.ProtectedImageGate
+import com.chromora.app.privacy.PrivacyDisplayProvider
 import com.chromora.app.privacy.ratingColors
 import com.chromora.app.data.Purity
 import com.chromora.app.data.PrivacyOptions
@@ -440,7 +441,9 @@ private fun ChromoraTheme(settings: AppSettings, systemBarsLightOverride: Boolea
     val colors = if (settings.palette == "Cyberpunk") surfaces else improveTonalButtons(surfaces)
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * settings.fontScale / 100f)) {
-        MaterialTheme(colorScheme = colors, typography = LexendTypography, shapes = ChromoraShapes, content = content)
+        MaterialTheme(colorScheme = colors, typography = LexendTypography, shapes = ChromoraShapes) {
+            PrivacyDisplayProvider(settings.experimentalPrivacyDisplay, content)
+        }
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)

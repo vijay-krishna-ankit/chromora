@@ -10,6 +10,7 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Make it yours:** Explore themes, colors, layout and motion settings. Preview and position an image before applying it to your Home screen, Lock screen, or both.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
+- **Experimental Privacy Display:** On Samsung Galaxy S26 Ultra, an opt-in setting attempts to restrict side viewing of sensitive images using undocumented Samsung functionality. Verify it on your device; existing image blur remains independent.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
 
 There’s also a nice surprise waiting for curious explorers. ✨

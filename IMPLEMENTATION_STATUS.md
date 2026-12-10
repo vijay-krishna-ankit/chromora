@@ -2,6 +2,8 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- The opt-in S26 Ultra Privacy Display experiment tracks protected image regions through the shared image gate. Samsung's undocumented interface may use one enclosing rectangle, covering nearby content; it provides no confirmation of hardware protection. Physical S26 Ultra testing, including scrolling, multiple thumbnails, navigation, and viewer transitions, remains pending. Existing concealment stays in effect.
+
 - About links to GitHub Issues for manual bug reports. A future improvement could use a GitHub issue form or prefilled link for reproducible steps and app/device version, with explicit user review before submitting any diagnostic information; no credentials or private data should be sent automatically.
 
 - The repository includes a static GitHub Pages landing page and deployment workflow; publication requires enabling GitHub Actions as the Pages source and a successful workflow run.

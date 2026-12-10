@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added an experimental Galaxy S26 Ultra Privacy Display option for sensitive thumbnails and the wallpaper viewer. Hardware behavior requires device verification.
 - Added a Report a bug button in About that opens the project's GitHub Issues page.
 - Added the Chromora mark to the top of the README.
 - Added a responsive project landing page and GitHub Pages deployment workflow.

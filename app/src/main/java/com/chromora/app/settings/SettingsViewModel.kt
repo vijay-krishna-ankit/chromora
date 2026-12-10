@@ -55,6 +55,7 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     fun purityBadges(v: Boolean) = save { repo.setPurityBadges(v) }
     fun preloadMode(v: String) = save { repo.setPreloadMode(v) }
     fun experimentalRotation(v: Boolean) = save { repo.setExperimentalRotation(v) }
+    fun experimentalPrivacyDisplay(v: Boolean) = save { repo.setExperimentalPrivacyDisplay(v) }
     fun downloadFolder(uri: String?) = save { repo.setDownloadFolder(uri) }
     fun unlockIconPack() = save { repo.unlockIconPack() }
     fun selectAppIcon(v: Int) {

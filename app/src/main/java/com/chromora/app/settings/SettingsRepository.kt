@@ -21,7 +21,7 @@ data class AppSettings(
     val fontScale: Int = 100, val motion: String = "Standard", val customHue: Int = 260, val surfaceTone: String = "Default", val elevation: Int = 0,
     val blurSketchy: Boolean = true, val blurNsfw: Boolean = true, val blurUnknown: Boolean = true, val showPurityBadges: Boolean = true,
     val defaultFilters: Filters = Filters(), val filterPresets: List<FilterPreset> = emptyList(),
-    val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
+    val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false, val experimentalPrivacyDisplay: Boolean = false,
     val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false,
     val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false
 )
@@ -52,6 +52,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val purityBadges = booleanPreferencesKey("purity_badges")
     private val preloadMode = stringPreferencesKey("preload_mode")
     private val experimentalRotation = booleanPreferencesKey("experimental_wallpaper_rotation")
+    private val experimentalPrivacyDisplay = booleanPreferencesKey("experimental_privacy_display")
     private val iconPackUnlocked = booleanPreferencesKey("custom_icon_pack_unlocked")
     private val selectedAppIcon = intPreferencesKey("selected_app_icon")
     private val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
@@ -77,6 +78,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             filterPresets = decodeFilterPresets(p[filterPresets], gson),
             preloadMode = p[preloadMode]?.takeIf { it in preloadModes } ?: "Wi-Fi only",
             experimentalRotation = p[experimentalRotation] ?: false,
+            experimentalPrivacyDisplay = p[experimentalPrivacyDisplay] ?: false,
             iconPackUnlocked = p[iconPackUnlocked] ?: false,
             selectedAppIcon = p[selectedAppIcon]?.takeIf { it in appIconChoices } ?: 0,
             appLockEnabled = p[appLockEnabled] ?: false,
@@ -90,6 +92,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setPurityBadges(v: Boolean) { store.edit { it[purityBadges] = v } }
     suspend fun setPreloadMode(v: String) { require(v in preloadModes); store.edit { it[preloadMode] = v } }
     suspend fun setExperimentalRotation(v: Boolean) { store.edit { it[experimentalRotation] = v } }
+    suspend fun setExperimentalPrivacyDisplay(v: Boolean) { store.edit { it[experimentalPrivacyDisplay] = v } }
     suspend fun unlockIconPack() { store.edit { it[iconPackUnlocked] = true } }
     suspend fun setSelectedAppIcon(v: Int) { require(v in appIconChoices); store.edit { it[selectedAppIcon] = v } }
     suspend fun setAppLockEnabled(v: Boolean) { store.edit { it[appLockEnabled] = v } }

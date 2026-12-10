@@ -26,13 +26,16 @@ class SettingsRailPersistenceTest {
         try {
             val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
             assertFalse(repo.settings.first().experimentalRotation)
+            assertFalse(repo.settings.first().experimentalPrivacyDisplay)
             repo.setExperimentalRotation(true)
+            repo.setExperimentalPrivacyDisplay(true)
             assertTrue(repo.settings.first().experimentalRotation)
             job.cancelAndJoin()
             val reopenedJob = SupervisorJob()
             try {
                 val reopened = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(reopenedJob + Dispatchers.IO), produceFile = { file }))
                 assertTrue(reopened.settings.first().experimentalRotation)
+                assertTrue(reopened.settings.first().experimentalPrivacyDisplay)
             } finally { reopenedJob.cancelAndJoin() }
         } finally { job.cancelAndJoin(); file.delete() }
     }

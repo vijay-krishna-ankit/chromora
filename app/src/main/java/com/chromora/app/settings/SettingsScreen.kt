@@ -264,6 +264,8 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             Text("Experimental features may change or be removed.", style = MaterialTheme.typography.bodyMedium)
                             PrivacySwitch("Free rotate wallpaper preview", settings.experimentalRotation, model::experimentalRotation)
                             Text("Rotate with two fingers when positioning a wallpaper.", style = MaterialTheme.typography.bodySmall)
+                            PrivacySwitch("Privacy Display for sensitive images", settings.experimentalPrivacyDisplay, model::experimentalPrivacyDisplay)
+                            Text("Samsung Galaxy S26 Ultra only. Attempts to protect sketchy and NSFW images from side viewing. Experimental and dependent on Samsung firmware; verify on your device.", style = MaterialTheme.typography.bodySmall)
                         }
                         SettingsSection.ABOUT -> {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
