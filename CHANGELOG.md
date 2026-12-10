@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Streamlined the README, added emulator screenshots, and moved build and release instructions to a dedicated guide.
 - Keep Search usable with the keyboard open or in short windows, measure tab transitions from the actual app window, and expose the active tab to accessibility services.
 - Show the wallpaper viewer in the main app window so switching foldable displays cannot expose the feed underneath a separate viewer window.
 - Handle screen size and orientation changes in the Compose activity so folding and unfolding can reflow the existing UI without an activity relaunch.
@@ -165,4 +166,3 @@
 
 - Added Reset all to Search & filters to clear the query and restore default filters while preserving recent searches and saved presets.
 - Retro now uses an aged instant-photo paper texture behind its C in the launcher icon, icon picker and in-app splash; its system splash keeps a matching warm-paper background.
-
