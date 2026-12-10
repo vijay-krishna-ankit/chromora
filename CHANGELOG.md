@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Keep Search usable with the keyboard open or in short windows, measure tab transitions from the actual app window, and expose the active tab to accessibility services.
+- Show the wallpaper viewer in the main app window so switching foldable displays cannot expose the feed underneath a separate viewer window.
+- Handle screen size and orientation changes in the Compose activity so folding and unfolding can reflow the existing UI without an activity relaunch.
+- Started foldable continuity work: preserve unsubmitted search/filter selections and avoid resetting Home's restored scroll position solely because the activity was recreated.
 - Invoke the Gradle wrapper through Bash in CI so Git's non-executable `gradlew` file mode on Windows checkouts does not block runner builds.
 - Fixed CI setup for Android API 37.0, which is published under the `android-37.0` SDK package name.
 - Added GitHub Actions workflows for debug APK builds on `main` pushes and manual builds from any branch. Added a main-only manual release pipeline that increments patch/version code, builds and verifies a signed release APK, tags the release, and publishes it to GitHub Releases.

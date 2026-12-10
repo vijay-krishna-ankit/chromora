@@ -54,11 +54,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -88,6 +83,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     isFavorite: Boolean, onToggleFavorite: (Wallpaper) -> Unit, favoriteError: String?, collections: List<LocalCollectionEntity>,
     onAddToCollection: (String, Wallpaper) -> Unit, onSelect: (String) -> Unit, onClose: () -> Unit, onTagSearch: (WallpaperTag) -> Unit,
     savedItemUri: android.net.Uri? = null, savedItemUris: Map<String, android.net.Uri> = emptyMap(),
+    setWindowProtection: (Boolean) -> Unit,
     model: ViewerViewModel = viewModel()) {
     val modelState by model.state.collectAsStateWithLifecycle()
     val state = modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
@@ -151,17 +147,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     val neighbor = items.getOrNull(index + dragDirection).takeIf { dragDirection != 0 }
     val neighborDetail = neighbor?.let { model.cachedDetail(it.id) }
     val sensitiveNeighbor = neighbor != null && (neighbor.purity != Purity.SFW || (neighborDetail != null && neighborDetail.wallpaper.purity != Purity.SFW))
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = if (detail == null || detail.wallpaper.purity != Purity.SFW || sensitiveNeighbor) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
-        val dialogView = LocalView.current
-        SideEffect {
-            (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
-                WindowInsetsControllerCompat(window, dialogView).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
-                }
-            }
-        }
-        Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
+    SideEffect { setWindowProtection(detail == null || detail.wallpaper.purity != Purity.SFW || sensitiveNeighbor) }
+    Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(2f),
                     enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
@@ -331,7 +318,6 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     }
                 }
             }
-        }
     }
     if (chooseCollection) AlertDialog(onDismissRequest = { chooseCollection = false }, title = { Text("Add to local collection") },
         text = {
