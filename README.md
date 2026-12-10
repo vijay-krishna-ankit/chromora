@@ -14,9 +14,15 @@ There’s also a nice surprise waiting for curious explorers. ✨
 
 ## Screenshots
 
-Captured on an Android emulator. These screens show Chromora’s settings and appearance options.
+Captured on an Android emulator. The Home image has been edited to replace third-party wallpaper artwork with placeholders.
 
-<img src="docs/screenshots/settings.png" alt="Chromora Settings categories" width="270"> <img src="docs/screenshots/appearance.png" alt="Chromora Appearance settings and color presets" width="270">
+| Home | Search and filters |
+| --- | --- |
+| ![Home feed with wallpaper placeholders](docs/screenshots/home.png) | ![Search and filters](docs/screenshots/filters.png) |
+
+| Settings | Appearance |
+| --- | --- |
+| ![Settings categories](docs/screenshots/settings.png) | ![Appearance settings](docs/screenshots/appearance.png) |
 
 ## Getting started
 
