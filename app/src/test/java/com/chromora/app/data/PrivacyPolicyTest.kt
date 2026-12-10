@@ -22,6 +22,7 @@ class PrivacyPolicyTest {
             assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(purity, false, defaults, true))
         }
         assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(Purity.UNKNOWN, true, defaults, true))
+        assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(Purity.UNKNOWN, true, defaults.copy(blurUnknown = false), true))
     }
     @Test fun `thumbnail blur preferences apply independently`() {
         val prefs = PrivacyOptions(blurSketchy = false, blurNsfw = true)

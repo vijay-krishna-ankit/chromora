@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chromora.app.data.MediaPolicy
@@ -28,6 +30,7 @@ import androidx.work.WorkInfo
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
+import coil3.request.SuccessResult
 import coil3.decode.BlackholeDecoder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -45,6 +48,11 @@ internal fun trustedOriginalUrl(url: String?): String? = url?.let(Uri::parse)?.t
 internal fun shouldPreload(mode: String, hasInternet: Boolean, isWifi: Boolean): Boolean =
     hasInternet && (mode == "Any network" || (mode == "Wi-Fi only" && isWifi))
 
+internal fun mayPreload(wallpaper: Wallpaper, authenticated: Boolean): Boolean =
+    MediaPolicy.mayDownload(wallpaper.purity, true, authenticated)
+
+private data class PreparedViewerImage(val id: String, val url: String, val image: coil3.Image)
+
 data class ViewerState(val id: String? = null, val detail: WallpaperDetail? = null, val loading: Boolean = false,
     val error: String? = null, val offline: Boolean = false, val downloading: Boolean = false, val progress: Int? = null, val savedUri: Uri? = null, val message: String? = null)
 
@@ -57,7 +65,15 @@ class ViewerViewModel @Inject constructor(private val repository: WallhavenRepos
     private val cachedDetails = object : LinkedHashMap<String, WallpaperDetail>(12, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WallpaperDetail>?) = size > 12
     }
-    fun cachedDetail(id: String): WallpaperDetail? = cachedDetails[id]
+    private val cacheRevisions = mutableStateMapOf<String, Int>()
+    private val preparedImage = mutableStateOf<PreparedViewerImage?>(null)
+    fun preparedImage(id: String, url: Any): coil3.Image? = preparedImage.value?.takeIf { it.id == id && it.url == url }?.image
+    fun preloadRevision(id: String): Int = cacheRevisions[id] ?: 0
+    private fun notifyPreloadChanged(id: String) { cacheRevisions[id] = preloadRevision(id) + 1 }
+    fun cachedDetail(id: String): WallpaperDetail? {
+        preloadRevision(id) // Subscribe Compose callers to preloaded metadata changes.
+        return cachedDetails[id]
+    }
     suspend fun prepareApply(detail: WallpaperDetail, allowed: Boolean, authenticated: Boolean): Uri = applyCache.prepare(detail, allowed, authenticated)
     fun releaseApply(uri: Uri) { viewModelScope.launch { applyCache.release(uri) } }
 
@@ -85,15 +101,26 @@ class ViewerViewModel @Inject constructor(private val repository: WallhavenRepos
 
     @OptIn(coil3.annotation.ExperimentalCoilApi::class)
     suspend fun prefetchNeighbors(items: List<Wallpaper>, id: String, authenticated: Boolean) {
+        val currentIndex = items.indexOfFirst { it.id == id }
+        val nextId = if (currentIndex >= 0) items.getOrNull(currentIndex + 1)?.id else null
         for (wallpaper in neighborWallpapers(items, id)) {
-            if (!MediaPolicy.mayDownload(wallpaper.purity, true, authenticated)) continue
+            if (!mayPreload(wallpaper, authenticated)) continue
             try {
-                val detail = cachedDetails[wallpaper.id] ?: repository.wallpaperDetail(wallpaper.id).also { cachedDetails[wallpaper.id] = it }
-                if (!MediaPolicy.mayDownload(detail.wallpaper.purity, true, authenticated)) continue
+                val detail = cachedDetails[wallpaper.id] ?: repository.wallpaperDetail(wallpaper.id).also { cachedDetails[wallpaper.id] = it; notifyPreloadChanged(wallpaper.id) }
+                if (!mayPreload(detail.wallpaper, authenticated)) continue
                 val url = trustedOriginalUrl(detail.originalUrl) ?: continue
-                // Warm only the disk cache, without decoding neighboring full-resolution images.
-                SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url)
-                    .memoryCachePolicy(CachePolicy.DISABLED).decoderFactory(BlackholeDecoder.Factory()).build())
+                val request = ImageRequest.Builder(context).data(url)
+                if (wallpaper.id == nextId) {
+                    // Decode one screen-sized preview; the viewer still loads the original for zooming.
+                    val metrics = context.resources.displayMetrics
+                    request.size(metrics.widthPixels.coerceAtLeast(1), metrics.heightPixels.coerceAtLeast(1)).scale(coil3.size.Scale.FIT)
+                } else {
+                    // More distant neighbors only warm the disk cache.
+                    request.memoryCachePolicy(CachePolicy.DISABLED).decoderFactory(BlackholeDecoder.Factory())
+                }
+                val result = SingletonImageLoader.get(context).execute(request.build())
+                if (wallpaper.id == nextId && result is SuccessResult) preparedImage.value = PreparedViewerImage(wallpaper.id, url, result.image)
+                notifyPreloadChanged(wallpaper.id)
             } catch (e: CancellationException) { throw e } catch (_: Exception) { /* The viewer will retry when opened. */ }
         }
     }

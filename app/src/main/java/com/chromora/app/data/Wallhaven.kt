@@ -26,7 +26,7 @@ object MediaPolicy {
         Purity.UNKNOWN -> false
     }
     fun presentation(purity: Purity, allowed: Boolean, options: PrivacyOptions, viewer: Boolean): MediaPresentation {
-        if (purity == Purity.UNKNOWN) return if (viewer || !options.blurUnknown) MediaPresentation.VISIBLE else MediaPresentation.BLURRED
+        if (purity == Purity.UNKNOWN) return if (viewer) MediaPresentation.HIDDEN else if (options.blurUnknown) MediaPresentation.BLURRED else MediaPresentation.VISIBLE
         if (!allowed) return MediaPresentation.HIDDEN
         if (viewer || purity == Purity.SFW) return MediaPresentation.VISIBLE
         val blur = if (purity == Purity.SKETCHY) options.blurSketchy else options.blurNsfw

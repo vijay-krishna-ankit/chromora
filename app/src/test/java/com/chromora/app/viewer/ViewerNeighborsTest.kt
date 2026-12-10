@@ -25,4 +25,13 @@ class ViewerNeighborsTest {
         assertFalse(shouldPreload("Off", hasInternet = true, isWifi = true))
         assertFalse(shouldPreload("unknown", hasInternet = true, isWifi = true))
     }
+
+    @Test fun `preloading permits known ratings and requires authentication for nsfw`() {
+        fun item(purity: Purity) = Wallpaper("test01", purity, null, 100, 200)
+        assertTrue(mayPreload(item(Purity.SFW), false))
+        assertTrue(mayPreload(item(Purity.SKETCHY), false))
+        assertFalse(mayPreload(item(Purity.NSFW), false))
+        assertTrue(mayPreload(item(Purity.NSFW), true))
+        assertFalse(mayPreload(item(Purity.UNKNOWN), true))
+    }
 }

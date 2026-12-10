@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Preserve incoming previews across swipe handoffs and show cached thumbnails while viewer images are loading.
+- Avoid repeatedly reapplying secure-window protection while a sensitive wallpaper loads or the viewer recomposes.
+- Predecode a screen-sized preview of the next eligible wallpaper, including Sketchy and authenticated NSFW images, to reduce viewer loading during swipes.
+- Keep recently displayed viewer images visible when swiping between them, including when returning to the previous wallpaper.
+- Hide unknown-rated images in the viewer until their rating is known.
+- Refresh incoming viewer previews as preloading finishes and reuse the image cache after a swipe.
 - Added a Report a bug button in About that opens the project's GitHub Issues page.
 - Added the Chromora mark to the top of the README.
 - Added a responsive project landing page and GitHub Pages deployment workflow.
