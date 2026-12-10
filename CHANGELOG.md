@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added an app unit-test check for pull requests.
 - Preserve incoming previews across swipe handoffs and show cached thumbnails while viewer images are loading.
 - Avoid repeatedly reapplying secure-window protection while a sensitive wallpaper loads or the viewer recomposes.
 - Predecode a screen-sized preview of the next eligible wallpaper, including Sketchy and authenticated NSFW images, to reduce viewer loading during swipes.

@@ -38,6 +38,8 @@ Captured on an Android emulator. The Home image has been edited to replace third
 
 The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
 
+Pull requests run all configured app unit tests with `./gradlew :app:test` (currently the debug variant).
+
 ## Project documentation
 
 - [GitHub Pages site](docs/index.html) — the project landing page; its workflow publishes the `docs` directory from `main`.
