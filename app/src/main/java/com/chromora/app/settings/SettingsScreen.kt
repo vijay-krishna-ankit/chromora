@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -313,6 +314,19 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                 }
                             }
                             OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc"))) } }) { Text("Open Wallhaven") }
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    val browser = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+                                        .setData(Uri.parse("https://github.com/vijay-krishna-ankit/chromora/issues"))
+                                    context.startActivity(browser)
+                                }.onFailure {
+                                    Toast.makeText(context, "Couldn't open the browser", Toast.LENGTH_SHORT).show()
+                                }
+                            }) {
+                                Icon(painterResource(R.drawable.ic_bug_report), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Report a bug")
+                            }
                             Spacer(Modifier.height(8.dp))
                             if (!settings.iconPackUnlocked) Box(Modifier.fillMaxWidth().height(176.dp), contentAlignment = Alignment.Center) {
                                 AsyncImage(

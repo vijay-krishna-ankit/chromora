@@ -1,3 +1,5 @@
+<img src="docs/assets/chromora-mark.png" alt="Chromora logo" width="120">
+
 # Chromora
 
 Chromora is an Android app for discovering and enjoying wallpapers from [Wallhaven](https://wallhaven.cc/). Browse the latest images, make them your own, and keep your favorites close at hand. The app is in early development.
@@ -11,6 +13,8 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
 
 There’s also a nice surprise waiting for curious explorers. ✨
+
+To report a problem, use **Settings → About Chromora → Report a bug** or open [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
 
 ## Screenshots
 
@@ -34,6 +38,8 @@ The initial feed uses Wallhaven without an account. On first launch, choose a do
 
 ## Project documentation
 
+- [GitHub Pages site](docs/index.html) — the project landing page; its workflow publishes the `docs` directory from `main`.
+- [Repository social preview](docs/social-preview.png) — upload under GitHub repository Settings → Social preview.
 - [Building and releasing](docs/BUILDING.md) — APKs, signing and GitHub Actions.
 - [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, known limitations and outstanding device checks.
 - [Changelog](CHANGELOG.md) — changes by release.
