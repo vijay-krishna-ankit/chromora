@@ -2,6 +2,10 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Cyberpunk and Aurora adaptive launcher backgrounds fit their artwork within the visible icon area. Startup loading waits until app-lock authentication succeeds; launcher masks and the authenticated startup sequence still need device checks.
+
+- The wallpaper positioning preview has a composition guide dropdown with thirds, square, diagonal + square, golden ratio, center cross and off. Guides are preview-only; visual and accessibility checks on a device remain pending.
+
 - Pull requests run all configured app unit tests through GitHub Actions; the debug variant currently provides the unit-test task.
 
 - Viewer preloading prepares a screen-sized preview for the next eligible wallpaper, including Sketchy and authenticated NSFW, and warms the disk cache for other neighbors. The two most recently displayed images are retained for swipe handoffs. Swipe continuity and large-image memory use need device verification.

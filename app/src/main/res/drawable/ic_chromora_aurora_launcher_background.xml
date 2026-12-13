@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/chromora_icon_bg_3" />
+    <item android:drawable="@drawable/ic_chromora_aurora_sky"
+        android:left="18dp" android:top="18dp" android:right="18dp" android:bottom="18dp" />
+</layer-list>

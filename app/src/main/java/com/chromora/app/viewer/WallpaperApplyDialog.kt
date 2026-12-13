@@ -110,6 +110,11 @@ private data class ImageInfo(val rawWidth: Int, val rawHeight: Int, val orientat
     val height get() = if (orientationSwapsDimensions(orientation)) rawWidth else rawHeight
 }
 
+private enum class CompositionGuide(val label: String) {
+    THIRDS("Rule of thirds"), SQUARE("Square grid"), DIAGONAL("Diagonal + square"),
+    GOLDEN("Golden ratio"), CENTER("Center cross"), OFF("Off")
+}
+
 @Composable
 fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onApplied: () -> Unit, enableRotation: Boolean = false) {
     val context = LocalContext.current
@@ -130,6 +135,8 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
     var lock by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var guide by remember { mutableStateOf(CompositionGuide.THIRDS) }
+    var guideMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(uri) {
         info = withContext(Dispatchers.IO) {
             runCatching {
@@ -192,11 +199,43 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
                         Canvas(Modifier.matchParentSize()) {
                             val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
                             val gridColor = Color.White.copy(alpha = 0.55f)
-                            for (fraction in listOf(1f / 3f, 2f / 3f)) {
+                            val fractions = when (guide) {
+                                CompositionGuide.THIRDS -> listOf(1f / 3f, 2f / 3f)
+                                CompositionGuide.GOLDEN -> listOf(0.381966f, 0.618034f)
+                                CompositionGuide.CENTER -> listOf(0.5f)
+                                else -> emptyList()
+                            }
+                            for (fraction in fractions) {
                                 drawLine(gridColor, Offset(size.width * fraction, 0f), Offset(size.width * fraction, size.height),
                                     strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes)
                                 drawLine(gridColor, Offset(0f, size.height * fraction), Offset(size.width, size.height * fraction),
                                     strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes)
+                            }
+                            if (guide == CompositionGuide.SQUARE || guide == CompositionGuide.DIAGONAL) {
+                                val spacing = size.width / 4f
+                                for (i in 1..3) drawLine(gridColor, Offset(spacing * i, 0f), Offset(spacing * i, size.height),
+                                    strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes)
+                                var y = spacing
+                                while (y < size.height) {
+                                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y),
+                                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes)
+                                    y += spacing
+                                }
+                            }
+                            if (guide == CompositionGuide.DIAGONAL) {
+                                drawLine(gridColor, Offset.Zero, Offset(size.width, size.height), strokeWidth = 1.dp.toPx(), pathEffect = dashes)
+                                drawLine(gridColor, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = 1.dp.toPx(), pathEffect = dashes)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Composition guide", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { guideMenuOpen = true }, enabled = !busy) { Text("${guide.label} ▾") }
+                        DropdownMenu(expanded = guideMenuOpen, onDismissRequest = { guideMenuOpen = false }) {
+                            CompositionGuide.entries.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.label) }, onClick = { guide = option; guideMenuOpen = false })
                             }
                         }
                     }
