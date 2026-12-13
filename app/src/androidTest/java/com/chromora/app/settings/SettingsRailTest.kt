@@ -20,5 +20,6 @@ class SettingsCategoryOverviewTest {
         }
         rule.onNodeWithText("Appearance").performClick()
         rule.runOnIdle { assertEquals(SettingsSection.APPEARANCE, selectedSection.value) }
+        rule.onNodeWithText("Motion").assertDoesNotExist()
     }
 }

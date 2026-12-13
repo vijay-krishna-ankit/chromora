@@ -116,6 +116,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     isFavorite: Boolean, onToggleFavorite: (Wallpaper) -> Unit, favoriteError: String?, collections: List<LocalCollectionEntity>,
     onAddToCollection: (String, Wallpaper) -> Unit, onSelect: (String) -> Unit, onClose: () -> Unit, onTagSearch: (WallpaperTag) -> Unit,
     savedItemUri: android.net.Uri? = null, savedItemUris: Map<String, android.net.Uri> = emptyMap(),
+    localRatingOverrides: Map<String, Purity> = emptyMap(),
+    onReviewRating: (() -> Unit)? = null,
     setWindowProtection: (Boolean) -> Unit,
     model: ViewerViewModel = viewModel()) {
     val modelState by model.state.collectAsStateWithLifecycle()
@@ -130,6 +132,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
         WallpaperDetail(it, null, null, null, null, null, emptyList())
     }
     val savedUri = state.savedUri ?: savedItemUri
+    val localPurity = items.firstOrNull { it.id == id }?.purity
+    val displayPurity = if (savedUri != null) localPurity ?: Purity.UNKNOWN else localRatingOverrides[id] ?: detail?.wallpaper?.purity ?: Purity.UNKNOWN
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.download(allowed = true, authenticated = allowNsfw)
     }
@@ -147,7 +151,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     var detailsExpanded by rememberSaveable { mutableStateOf(false) }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
     // Explicit purity filters shape lists only. Opening a wallpaper grants an intentional viewer view.
-    val imageVisible = detail != null
+    val imageVisible = detail != null && displayPurity != Purity.UNKNOWN && (displayPurity != Purity.NSFW || allowNsfw)
     var fitHeight by rememberSaveable(id) { mutableStateOf(false) }
     var zoom by remember(id) { mutableFloatStateOf(1f) }
     var panX by remember(id) { mutableFloatStateOf(0f) }
@@ -183,7 +187,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     val neighbor = items.getOrNull(index + dragDirection).takeIf { dragDirection != 0 }
     val neighborDetail = neighbor?.let { model.cachedDetail(it.id) }
     val sensitiveNeighbor = neighbor != null && (neighbor.purity != Purity.SFW || (neighborDetail != null && neighborDetail.wallpaper.purity != Purity.SFW))
-    SideEffect { setWindowProtection(detail == null || detail.wallpaper.purity != Purity.SFW || sensitiveNeighbor) }
+    SideEffect { setWindowProtection(detail == null || displayPurity != Purity.SFW || sensitiveNeighbor) }
     Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(2f),
@@ -210,6 +214,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     }
                     }
                     Spacer(Modifier.weight(1f))
+                    if (onReviewRating != null) {
+                        Surface(shape = CircleShape, color = Color(0xD91B1C25), contentColor = Color.White) {
+                            RatingWarningButton(displayPurity, animateViewer, onClick = onReviewRating)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Surface(shape = CircleShape, color = Color(0xD91B1C25), contentColor = Color.White) {
                         IconButton(onClick = { haptics.click(); onClose() }) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close viewer", tint = Color.White) }
                     }
@@ -217,12 +227,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 }
                 Box(Modifier.fillMaxSize().onSizeChanged { viewerWidth = it.width }.clipToBounds()) {
                 if (neighbor != null) {
-                    val neighborPurity = neighborDetail?.wallpaper?.purity ?: neighbor.purity
+                    val neighborPurity = if (savedItemUris[neighbor.id] != null) neighbor.purity else localRatingOverrides[neighbor.id] ?: neighborDetail?.wallpaper?.purity ?: neighbor.purity
                     val neighborUrl = trustedOriginalUrl(neighborDetail?.originalUrl)
                     val neighborImage: Any? = savedItemUris[neighbor.id] ?: neighborUrl
                     Column(Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset.floatValue + dragDirection * viewerWidth.toFloat() }.background(Color.Black)) {
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
-                            ProtectedImageGate(purity = neighborPurity, allowed = true, options = privacy, viewer = true) {
+                            ProtectedImageGate(purity = neighborPurity, allowed = neighborPurity != Purity.NSFW || allowNsfw, options = privacy, viewer = true) {
                                 if (neighborImage != null) {
                                     val imageKey = ViewerImageKey(neighbor.id, neighborImage)
                                     val displayed = displayedImages.get(imageKey) ?: model.preparedImage(neighbor.id, neighborImage)?.asPainter(context)
@@ -303,7 +313,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                 }
                             })
                         }, contentAlignment = Alignment.Center) {
-                        ProtectedImageGate(purity = detail.wallpaper.purity, allowed = true, options = privacy,
+                        ProtectedImageGate(purity = displayPurity, allowed = displayPurity != Purity.NSFW || allowNsfw, options = privacy,
                             viewer = true) {
                         val viewerScale = remember(fitHeight, zoom) {
                             object : ContentScale {
@@ -347,12 +357,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 }
                 }
                 if (detail != null && imageVisible) {
-                    val safe = MediaPolicy.mayDownload(detail.wallpaper.purity, true, allowNsfw)
+                    val safe = MediaPolicy.mayDownload(displayPurity, true, allowNsfw) && MediaPolicy.mayDownload(detail.wallpaper.purity, true, allowNsfw)
                     val originalAvailable = savedUri != null || trustedOriginalUrl(detail.originalUrl) != null
                     AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
                         enter = if (animateViewer) fadeIn() + slideInVertically { it / 3 } else EnterTransition.None,
                         exit = if (animateViewer) fadeOut() + slideOutVertically { it / 3 } else ExitTransition.None) {
-                        ViewerDetailsPanel(detail = detail, state = state, expanded = detailsExpanded,
+                        ViewerDetailsPanel(detail = detail.copy(wallpaper = detail.wallpaper.copy(purity = displayPurity)), state = state, expanded = detailsExpanded,
                             onExpandedChange = { detailsExpanded = it }, fitHeight = fitHeight,
                             onFit = { fitHeight = !fitHeight; zoom = 1f; panX = 0f; panY = 0f },
                             safe = safe, originalAvailable = originalAvailable, downloaded = savedItemUri != null, favoriteError = favoriteError, animate = animateViewer, preparingApply = preparingApply,
@@ -386,7 +396,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
         }, confirmButton = { TextButton(onClick = { chooseCollection = false }) { Text("Close") } })
     val selectedApplyUri = applyUri
     if (selectedApplyUri != null && detail != null && imageVisible) WallpaperApplyDialog(uri = selectedApplyUri,
-        sensitive = detail.wallpaper.purity != Purity.SFW, onClose = { applyUri = null }, onApplied = { model.message("Wallpaper applied.") },
+        sensitive = displayPurity != Purity.SFW, onClose = { applyUri = null }, onApplied = { model.message("Wallpaper applied.") },
         enableRotation = settings.experimentalRotation)
 }
 

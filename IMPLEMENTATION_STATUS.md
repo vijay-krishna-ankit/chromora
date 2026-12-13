@@ -2,6 +2,27 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- The viewer shows an animated warning for unknown ratings and a muted, still-accessible change-rating icon for known ratings. Device visual checks remain pending.
+
+- Settings category icons have distinct color treatments in light and dark themes; device visual checks remain pending.
+
+- Appearance no longer includes the surface tone control or System colors note. Previously saved surface tones are ignored, while theme files retain a default compatibility field.
+
+- The existing go-to-top animation setting is now in Feed layout instead of a separate Motion category; its saved value and theme exports are unchanged.
+
+- New downloads save their rating with the local URI as well as available media metadata. Existing unknown files with recognized IDs get an automatic Wallhaven metadata lookup; this assumes the filename corresponds to the image. The viewer exposes an animated warning icon and color-coded rating choices for local downloads and Likes, allowing later changes, with optional original verification for filename matches. A verification mismatch resets the item to unknown and blocks automatic reassignment. Unknown images stay concealed in the viewer until classified. Ratings stored only in app data do not survive uninstall. Device and network checks remain pending.
+
+- Choosing Pictures/Chromora requests Android photo access to discover accessible existing images, including files from previous installations; partial or denied access limits discovery. Folder changes trigger a refresh after persistence. Images without trusted local ownership and rating metadata remain unknown and protected. Permission, reinstall and Library behavior still require device checks.
+
+- Search & filters can save the current validated filter selection as Home defaults without saving the search text; unavailable NSFW choices are removed before saving. The action reports save success or failure and leaves the current search open. Reset and Set as Default appear together below the filters.
+
+- Thumbnail elevation is no longer configurable or rendered in wallpaper grids. Theme imports ignore its legacy value, and exports retain a zero value for compatibility with older versions.
+
+- The color wheel's touch target is limited to its circular area so gestures outside it can scroll the settings page. Device gesture checks are pending.
+
+- Custom opens a draft-and-apply popup based on the supplied segmented harmony-ring mockup, with light, dark and AMOLED mode icons alongside each other. AMOLED uses a black background and enforces one color point for a custom theme, including when imported or selected outside the editor. Other modes support one to three points and linked or floating harmony modes. The popup itself updates as the draft changes; choices save on Apply. Color tuning, opacity and procedural textures remain available. Theme files retain wheel positions while older files still load. Popup layout, gestures, accessibility and visual contrast still need device checks.
+- Wheel artwork and texture drawing are cached, and moving a point without changing its color avoids rebuilding the palette. Dragging is not rate-limited; smoothness at high refresh rates still needs measurement on a compatible device.
+
 - Cyberpunk and Aurora adaptive launcher backgrounds fit their artwork within the visible icon area. Startup loading waits until app-lock authentication succeeds; launcher masks and the authenticated startup sequence still need device checks.
 
 - The wallpaper positioning preview has a composition guide dropdown with thirds, square, diagonal + square, golden ratio, center cross and off. Guides are preview-only; visual and accessibility checks on a device remain pending.

@@ -85,12 +85,10 @@ class ImageDownloadRepository @Inject constructor(@param:ApplicationContext priv
             currentCoroutineContext().ensureActive()
             if (detail.wallpaper.purity == com.chromora.app.data.Purity.NSFW && runCatching { SecureKeyStore(context).readVerified() == null }.getOrDefault(true))
                 throw IOException("A verified account is required to finish this download")
-            if (customTree != null) {
-                context.getSharedPreferences("chromora_download_metadata", Context.MODE_PRIVATE).edit()
-                    .putString(uri.toString(), detail.wallpaper.purity.name).apply()
-            } else if (resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) != 1) {
+            if (customTree == null && resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) != 1) {
                 throw IOException("Could not finish saving image")
             }
+            LocalDownloadRatings(context).set(uri, detail.wallpaper.purity)
             outputUri = null
             uri
         } finally {

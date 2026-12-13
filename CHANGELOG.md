@@ -1,6 +1,27 @@
 # Changelog
 
+- Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
+
 ## Unreleased
+- Animate the viewer's rating warning only for unknown images; known ratings use a muted change-rating icon.
+- Added an AMOLED icon beside the custom theme mode controls; AMOLED uses a single color point and a black background.
+- Gave each Settings category a distinct icon color, with light and dark variants.
+- Moved the motion control into Feed layout and removed its separate Settings category.
+- Removed the Surface tone setting and the System colors note from Appearance.
+- Updated the custom theme popup itself live, matched the segmented wheel to the supplied mockup, and added a draft light/dark switch.
+- Replaced the inline custom color wheel with a draft-and-apply harmony-ring popup, and mapped its points to background, button and accent colors.
+- Moved local rating actions from Library tiles into an animated viewer warning button, with color-coded rating choices.
+- Look up existing download ratings using recognized filenames; original-file comparison is available on request.
+- Persist download ratings independently of MediaStore descriptions, use local file ratings in Library, and let users classify unknown items or check a matching Wallhaven ID.
+- Find existing images in the default Pictures/Chromora folder when photo access is granted, and refresh Library after download-folder settings change.
+- Placed Reset next to Set as Default in Search & filters, with matching outlined buttons and icons.
+- Added an action in Search & filters to save the selected filters as Home defaults.
+- Removed thumbnail elevation from layout settings and wallpaper grids; older theme files remain importable.
+- Restricted color wheel touch handling to the wheel so swipes beside it can scroll settings.
+- Added color harmony choices, independently movable floating points, procedural textures and gradient opacity, and adjusted the color wheel toward Zen's lightness mapping. Theme exports now include these settings.
+- Reworked custom color selection around a linked color wheel with single, double and three-point modes; made the app gradient more visible.
+- Extended the custom theme editor with movable color points, saturation and brightness controls, a live spatial background gradient, and versioned theme exports.
+- Started a multi-point custom color editor with a blended preview, up to three accent hues, and theme export support.
 - Keep Cyberpunk and Aurora artwork visible within adaptive launcher icon masks, and show the startup loading screen after app-lock authentication.
 - Added selectable composition guides to the wallpaper positioning preview: thirds, square, diagonal + square, golden ratio, center cross and off.
 - Separate Pages artifact upload and deployment into dependent jobs to reduce artifact lookup failures.

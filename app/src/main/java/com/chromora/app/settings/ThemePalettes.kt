@@ -34,6 +34,17 @@ internal fun navigationSelectionColors(scheme: ColorScheme): Pair<Color, Color> 
     return if (scheme.surfaceContainerHigh.luminance() > 0.179f) Color(0xFF202124) to Color.White else Color(0xFFF1F1F1) to Color(0xFF151515)
 }
 
+/** Shared by the app and the draft preview, so both resolve surface settings identically. */
+internal fun resolveThemeSurfaces(base: ColorScheme, appearance: String): ColorScheme {
+    return if (appearance == "AMOLED") base.copy(background = Color.Black, surface = Color.Black,
+        surfaceContainer = Color.Black, surfaceContainerLow = Color.Black, surfaceContainerHigh = Color(0xFF101010)) else base
+}
+
+internal fun customPreviewScheme(points: List<ThemePoint>, legacyHue: Int, appearance: String, dark: Boolean): ColorScheme {
+    val base = presetColorScheme("Custom", dark, legacyHue, points.map { it.hue }, points)
+    return improveTonalButtons(resolveThemeSurfaces(base, appearance))
+}
+
 private data class Palette(val light: Color, val dark: Color, val secondaryLight: Color, val secondaryDark: Color,
     val lightSurface: Color, val darkSurface: Color, val tertiaryLight: Color = secondaryLight, val tertiaryDark: Color = secondaryDark)
 
@@ -56,11 +67,26 @@ internal fun paletteSwatches(name: String, customHue: Int): Pair<Color, Color> =
     else -> presets[name]?.let { it.light to it.secondaryLight } ?: (Color(0xFF5740A3) to Color(0xFF006D72))
 }
 
-internal fun presetColorScheme(name: String, dark: Boolean, customHue: Int): ColorScheme {
+internal fun presetColorScheme(name: String, dark: Boolean, customHue: Int, customPoints: List<Int> = emptyList(), customColors: List<ThemePoint> = emptyList()): ColorScheme {
     val p = if (name == "Custom") {
-        Palette(Color.hsv(customHue.toFloat(), 0.78f, 0.42f), Color.hsv(customHue.toFloat(), 0.32f, 0.95f),
-            Color.hsv(((customHue + 35) % 360).toFloat(), 0.6f, 0.4f), Color.hsv(((customHue + 35) % 360).toFloat(), 0.3f, 0.9f),
-            Color(0xFFFBF8FF), Color(0xFF18151B))
+        val first = customPoints.getOrNull(0) ?: customHue
+        val button = customPoints.getOrNull(1) ?: first
+        val accent = customPoints.getOrNull(2) ?: ((button + 35) % 360)
+        val buttonColor = customColors.getOrNull(1) ?: customColors.firstOrNull()
+        val accentColor = customColors.getOrNull(2) ?: buttonColor
+        fun saturation(point: ThemePoint?, fallback: Float, scale: Float) = point?.let { (it.saturation / 100f * scale).coerceIn(0f, 1f) } ?: fallback
+        val buttonLight = saturation(buttonColor, 0.78f, 1.1f)
+        val buttonDark = saturation(buttonColor, 0.32f, 0.45f)
+        val accentLight = saturation(accentColor, 0.6f, 0.85f)
+        val accentDark = saturation(accentColor, 0.3f, 0.42f)
+        fun tone(point: ThemePoint?, fallback: Float, low: Float, range: Float) = point?.let { low + it.value / 100f * range } ?: fallback
+        val buttonDay = tone(buttonColor, 0.42f, 0.34f, 0.08f)
+        val buttonNight = tone(buttonColor, 0.95f, 0.88f, 0.07f)
+        val accentDay = tone(accentColor, 0.4f, 0.32f, 0.08f)
+        val accentNight = tone(accentColor, 0.9f, 0.84f, 0.06f)
+        Palette(Color.hsv(button.toFloat(), buttonLight, buttonDay), Color.hsv(button.toFloat(), buttonDark, buttonNight),
+            Color.hsv(button.toFloat(), buttonLight, buttonDay * 0.95f), Color.hsv(button.toFloat(), buttonDark, buttonNight * 0.95f),
+            Color(0xFFFBF8FF), Color(0xFF18151B), Color.hsv(accent.toFloat(), accentLight, accentDay), Color.hsv(accent.toFloat(), accentDark, accentNight))
     } else presets[name] ?: presets.getValue("Aurora")
     val surface = if (dark) p.darkSurface else p.lightSurface
     val onSurface = if (dark) Color(0xFFF0EDEF) else Color(0xFF1A1B1B)

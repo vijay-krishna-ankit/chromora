@@ -5,9 +5,55 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ThemePalettesTest {
+    @Test fun `custom points control background buttons and accent independently`() {
+        val base = presetColorScheme("Custom", false, 260, listOf(10, 120, 240))
+        val backgroundChanged = presetColorScheme("Custom", false, 260, listOf(60, 120, 240))
+        val buttonChanged = presetColorScheme("Custom", false, 260, listOf(10, 180, 240))
+        val accentChanged = presetColorScheme("Custom", false, 260, listOf(10, 120, 300))
+        val points = listOf(ThemePoint(10, 70, 85, 0, 0), ThemePoint(120, 70, 85, 0, 0), ThemePoint(240, 70, 85, 0, 0))
+        assertEquals(listOf(points.first()), customBackgroundPoints(points))
+        assertEquals(base.primary, backgroundChanged.primary)
+        assertEquals(base.secondary, backgroundChanged.secondary)
+        assertNotEquals(base.primary, buttonChanged.primary)
+        assertEquals(base.primary, accentChanged.primary)
+        assertEquals(base.secondary, accentChanged.secondary)
+        assertNotEquals(base.tertiary, accentChanged.tertiary)
+    }
+    @Test fun `custom accent tones stay readable across hues and intensities`() {
+        for (dark in listOf(false, true)) for (hue in 0 until 360 step 30) for (intensity in listOf(0, 100)) {
+            val point = ThemePoint(hue, intensity, intensity, 0, 0)
+            val colors = listOf(point, point, point)
+            val scheme = presetColorScheme("Custom", dark, hue, colors.map { it.hue }, colors)
+            assertTrue(contrast(scheme.primary, scheme.surface) >= 4.5f)
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+            assertTrue(contrast(scheme.onSecondary, scheme.secondary) >= 4.5f)
+            assertTrue(contrast(scheme.onTertiary, scheme.tertiary) >= 4.5f)
+        }
+    }
+    @Test fun `draft preview uses the same surface and accent resolution as the app`() {
+        val points = listOf(ThemePoint(25, 50, 70, 0, 0), ThemePoint(180, 70, 85, 0, 0), ThemePoint(300, 60, 80, 0, 0))
+        for (appearance in listOf("Light", "Dark", "AMOLED")) {
+            val dark = appearance != "Light"
+            val base = presetColorScheme("Custom", dark, 260, points.map { it.hue }, points)
+            val expected = improveTonalButtons(resolveThemeSurfaces(base, appearance))
+            val preview = customPreviewScheme(points, 260, appearance, dark)
+            assertEquals(expected.background, preview.background)
+            assertEquals(expected.primary, preview.primary)
+            assertEquals(expected.onPrimary, preview.onPrimary)
+            assertEquals(expected.secondaryContainer, preview.secondaryContainer)
+            assertEquals(expected.tertiary, preview.tertiary)
+        }
+        val changedButton = points.toMutableList().also { it[1] = it[1].copy(hue = 60) }
+        val changedAccent = points.toMutableList().also { it[2] = it[2].copy(hue = 90) }
+        val base = customPreviewScheme(points, 260, "Light", false)
+        assertNotEquals(base.primary, customPreviewScheme(changedButton, 260, "Light", false).primary)
+        assertNotEquals(base.tertiary, customPreviewScheme(changedAccent, 260, "Light", false).tertiary)
+    }
     private fun contrast(a: Color, b: Color): Float {
         val l1 = a.luminance(); val l2 = b.luminance()
         return (maxOf(l1, l2) + 0.05f) / (minOf(l1, l2) + 0.05f)

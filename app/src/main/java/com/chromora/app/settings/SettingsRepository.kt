@@ -15,10 +15,19 @@ import javax.inject.Singleton
 
 private val Context.settingsStore by preferencesDataStore(name = "chromora_settings")
 
+internal fun decodeCustomPoints(value: String?): List<Int> {
+    if (value == null) return emptyList()
+    val points = value.split(",").map { it.toIntOrNull() ?: return emptyList() }
+    return points.takeIf { it.size in 1..3 && it.all { hue -> hue in 0..359 } } ?: emptyList()
+}
+
 data class AppSettings(
     val appearance: String = "System", val palette: String = "System", val columns: Int = 2,
     val corners: Int = 16, val spacing: Int = 10, val crop: Boolean = true,
-    val fontScale: Int = 100, val motion: String = "Standard", val customHue: Int = 260, val surfaceTone: String = "Default", val elevation: Int = 0,
+    val fontScale: Int = 100, val motion: String = "Standard", val customHue: Int = 260,
+    val customPoints: List<Int> = emptyList(),
+    val gradientPoints: List<ThemePoint> = emptyList(),
+    val customThemeStyle: CustomThemeStyle = CustomThemeStyle(),
     val blurSketchy: Boolean = true, val blurNsfw: Boolean = true, val blurUnknown: Boolean = true, val showPurityBadges: Boolean = true,
     val defaultFilters: Filters = Filters(), val filterPresets: List<FilterPreset> = emptyList(),
     val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
@@ -42,6 +51,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val filters = stringPreferencesKey("default_filters")
     private val filterPresets = stringPreferencesKey("filter_presets")
     private val customHue = intPreferencesKey("custom_hue")
+    private val customPoints = stringPreferencesKey("custom_points")
+    private val gradientPoints = stringPreferencesKey("gradient_points")
+    private val customThemeStyle = stringPreferencesKey("custom_theme_style")
     private val surfaceTone = stringPreferencesKey("surface_tone")
     private val elevation = intPreferencesKey("tile_elevation")
     private val blurSketchy = booleanPreferencesKey("blur_sketchy")
@@ -59,6 +71,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val downloadFolderSetupComplete = booleanPreferencesKey("download_folder_setup_complete")
     val settings = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { p ->
         val parsed = runCatching { p[filters]?.let { gson.fromJson(it, Filters::class.java) } }.getOrNull()?.takeIf { runCatching { it.validate() == null }.getOrDefault(false) } ?: Filters()
+        val singleCustom = p[appearance] == "AMOLED" && p[palette] == "Custom"
+        val savedHues = decodeCustomPoints(p[customPoints])
+        val savedPoints = ThemePointsCodec.decodeStored(p[gradientPoints])
+        val savedStyle = ThemeStyleCodec.decodeStored(p[customThemeStyle])
         AppSettings(
             appearance = p[appearance]?.takeIf { it in appearances } ?: "System",
             palette = p[palette]?.takeIf { it in palettes } ?: "System",
@@ -69,8 +85,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             fontScale = p[fontScale]?.takeIf { it in listOf(90, 100, 110, 120) } ?: 100,
             motion = p[motion]?.takeIf { it in listOf("Off", "Reduced", "Standard") } ?: "Standard",
             customHue = p[customHue]?.takeIf { it in 0..359 } ?: 260,
-            surfaceTone = p[surfaceTone]?.takeIf { it in surfaceTones } ?: "Default",
-            elevation = p[elevation]?.takeIf { it in listOf(0, 2, 4, 8) } ?: 0,
+            customPoints = if (singleCustom) savedHues.take(1) else savedHues,
+            gradientPoints = if (singleCustom) savedPoints.take(1) else savedPoints,
+            customThemeStyle = if (singleCustom) savedStyle.copy(harmony = "Auto") else savedStyle,
             blurSketchy = p[blurSketchy] ?: true, blurNsfw = p[blurNsfw] ?: true, blurUnknown = p[blurUnknown] ?: true,
             showPurityBadges = p[purityBadges] ?: true,
             defaultFilters = parsed,
@@ -98,8 +115,15 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         prefs[downloadFolderSetupComplete] = true
     } }
     suspend fun resetPrivacy() { store.edit { it.remove(blurSketchy); it.remove(blurNsfw); it.remove(blurUnknown); it.remove(blurViewer); it.remove(purityBadges); it.remove(revealMode) } }
-    suspend fun setAppearance(v: String) { require(v in appearances); store.edit { it[appearance] = v } }
-    suspend fun setPalette(v: String) { require(v in palettes); store.edit { it[palette] = v } }
+    private fun limitCustomToSingle(p: MutablePreferences) {
+        val points = ThemePointsCodec.decodeStored(p[gradientPoints]).take(1)
+        val hues = decodeCustomPoints(p[customPoints]).take(1)
+        if (points.isNotEmpty()) p[gradientPoints] = ThemePointsCodec.encode(points).toString()
+        if (hues.isNotEmpty()) p[customPoints] = hues.joinToString(",")
+        p[customThemeStyle] = ThemeStyleCodec.encode(ThemeStyleCodec.decodeStored(p[customThemeStyle]).copy(harmony = "Auto")).toString()
+    }
+    suspend fun setAppearance(v: String) { require(v in appearances); store.edit { if (v == "AMOLED" && it[palette] == "Custom") limitCustomToSingle(it); it[appearance] = v } }
+    suspend fun setPalette(v: String) { require(v in palettes); store.edit { if (v == "Custom" && it[appearance] == "AMOLED") limitCustomToSingle(it); it[palette] = v } }
     suspend fun setColumns(v: Int) { require(v in 2..5); store.edit { it[columns] = v } }
     suspend fun setCorners(v: Int) { require(v in listOf(0, 8, 16, 24)); store.edit { it[corners] = v } }
     suspend fun setSpacing(v: Int) { require(v in listOf(4, 10, 16)); store.edit { it[spacing] = v } }
@@ -107,15 +131,35 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setFontScale(v: Int) { require(v in listOf(90, 100, 110, 120)); store.edit { it[fontScale] = v } }
     suspend fun setMotion(v: String) { require(v in listOf("Off", "Reduced", "Standard")); store.edit { it[motion] = v } }
     suspend fun setCustomHue(v: Int) { require(v in 0..359); store.edit { it[customHue] = v } }
-    suspend fun setSurfaceTone(v: String) { require(v in surfaceTones); store.edit { it[surfaceTone] = v } }
-    suspend fun setElevation(v: Int) { require(v in listOf(0, 2, 4, 8)); store.edit { it[elevation] = v } }
+    suspend fun setCustomPoints(v: List<Int>) { require(v.size in 1..3 && v.all { it in 0..359 }); store.edit { p -> p[customPoints] = (if (p[palette] == "Custom" && p[appearance] == "AMOLED") v.take(1) else v).joinToString(",") } }
+    suspend fun setGradientPoints(v: List<ThemePoint>) { ThemePointsCodec.encode(v); store.edit { p ->
+        val effective = if (p[palette] == "Custom" && p[appearance] == "AMOLED") v.take(1) else v
+        p[gradientPoints] = ThemePointsCodec.encode(effective).toString(); p[customPoints] = effective.joinToString(",") { point -> point.hue.toString() }
+    } }
+    suspend fun setCustomThemeStyle(v: CustomThemeStyle) { ThemeStyleCodec.encode(v); store.edit { p ->
+        p[customThemeStyle] = ThemeStyleCodec.encode(if (p[palette] == "Custom" && p[appearance] == "AMOLED") v.copy(harmony = "Auto") else v).toString()
+    } }
+    suspend fun applyCustomTheme(points: List<ThemePoint>, style: CustomThemeStyle, mode: String) {
+        require(mode in appearances)
+        ThemePointsCodec.encode(points)
+        ThemeStyleCodec.encode(style)
+        val effectivePoints = customPointsForMode(points, mode)
+        val effectiveStyle = if (mode == "AMOLED") style.copy(harmony = "Auto") else style
+        val encodedPoints = ThemePointsCodec.encode(effectivePoints).toString()
+        val encodedStyle = ThemeStyleCodec.encode(effectiveStyle).toString()
+        store.edit { it[gradientPoints] = encodedPoints; it[customPoints] = effectivePoints.joinToString(",") { point -> point.hue.toString() }; it[customThemeStyle] = encodedStyle; it[palette] = "Custom"; it[appearance] = mode }
+    }
     suspend fun importTheme(v: ThemeBackup) {
         v.validate()
         store.edit {
             it[appearance] = v.appearance; it[palette] = v.palette; it[columns] = v.columns
             it[corners] = v.corners; it[spacing] = v.spacing; it[crop] = v.crop
             it[fontScale] = v.fontScale; it[motion] = v.motion; it[customHue] = v.customHue
-            it[surfaceTone] = v.surfaceTone; it[elevation] = v.elevation
+            if (v.customPoints.isEmpty()) it.remove(customPoints) else it[customPoints] = v.customPoints.joinToString(",")
+            if (v.gradientPoints.isEmpty()) it.remove(gradientPoints) else it[gradientPoints] = ThemePointsCodec.encode(v.gradientPoints).toString()
+            it[customThemeStyle] = ThemeStyleCodec.encode(v.customThemeStyle).toString()
+            if (v.appearance == "AMOLED" && v.palette == "Custom") limitCustomToSingle(it)
+            it.remove(surfaceTone); it.remove(elevation)
         }
     }
     suspend fun clearNsfwDefault() {
@@ -138,11 +182,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         }
     }
     suspend fun deleteFilterPreset(name: String) { store.edit { prefs -> prefs[filterPresets] = gson.toJson(decodeFilterPresets(prefs[filterPresets], gson).filterNot { it.name == name }) } }
-    suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(surfaceTone); it.remove(elevation) } }
+    suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(customPoints); it.remove(gradientPoints); it.remove(customThemeStyle); it.remove(surfaceTone); it.remove(elevation) } }
     companion object {
         val appIconChoices = listOf(0, 1, 2, 3, 7, 8, 10)
         val preloadModes = listOf("Wi-Fi only", "Any network", "Off")
-        val surfaceTones = listOf("Default", "Warm", "Cool")
         val appearances = listOf("System", "Light", "Dark", "AMOLED")
         val palettes = listOf("System", "Aurora", "Forest", "Ocean", "Sunset", "Midnight", "Minimal", "Monochrome", "Cyberpunk", "Custom")
     }
