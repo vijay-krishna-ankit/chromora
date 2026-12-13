@@ -334,13 +334,20 @@ class MainActivity : FragmentActivity() {
             val exploreModel: ExploreViewModel = viewModel()
             val exploreState by exploreModel.state.collectAsStateWithLifecycle()
             var splashTimedOut by remember { mutableStateOf(false) }
+            var splashMinimumElapsed by remember { mutableStateOf(false) }
             var startupFinished by rememberSaveable { mutableStateOf(false) }
             var viewerId by rememberSaveable { mutableStateOf<String?>(null) }
-            LaunchedEffect(Unit) { delay(2500); splashTimedOut = true }
-            LaunchedEffect(exploreState.page, exploreState.error, splashTimedOut) {
-                if (!showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)) startupFinished = true
+            val startupCanProceed = appLockSettingInitialized.value && (!appLockEnabledState.value || appUnlockedState.value)
+            LaunchedEffect(startupCanProceed, startupFinished) {
+                if (startupCanProceed && !startupFinished) {
+                    delay(700); splashMinimumElapsed = true
+                    delay(1800); splashTimedOut = true
+                }
             }
-            val showSplash = !startupFinished && showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)
+            LaunchedEffect(startupCanProceed, exploreState.page, exploreState.error, splashTimedOut, splashMinimumElapsed) {
+                if (startupCanProceed && splashMinimumElapsed && !showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)) startupFinished = true
+            }
+            val showSplash = !startupFinished
             LaunchedEffect(initialSettings) { initialSettings?.let { observeInitialAppLock(it.appLockEnabled) } }
             ChromoraTheme(if (huePreview != null && settings.palette == "Custom") settings.copy(customHue = huePreview!!) else settings,
                 systemBarsLightOverride = when {

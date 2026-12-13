@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Keep Cyberpunk and Aurora artwork visible within adaptive launcher icon masks, and show the startup loading screen after app-lock authentication.
+- Added selectable composition guides to the wallpaper positioning preview: thirds, square, diagonal + square, golden ratio, center cross and off.
 - Separate Pages artifact upload and deployment into dependent jobs to reduce artifact lookup failures.
 - Added an app unit-test check for pull requests.
 - Preserve incoming previews across swipe handoffs and show cached thumbnails while viewer images are loading.

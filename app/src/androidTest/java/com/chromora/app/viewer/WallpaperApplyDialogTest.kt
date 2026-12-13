@@ -37,6 +37,14 @@ class WallpaperApplyDialogTest {
             val frame = rule.onNodeWithTag("wallpaper-apply-viewport").fetchSemanticsNode().boundsInRoot
             val screen = context.getSystemService(Context.WINDOW_SERVICE).let { it as WindowManager }.maximumWindowMetrics.bounds
             assertEquals(screen.width().toFloat() / screen.height(), frame.width / frame.height, 0.01f)
+            rule.onNodeWithText("Rule of thirds ▾").performClick()
+            listOf("Rule of thirds", "Square grid", "Diagonal + square", "Golden ratio", "Center cross", "Off").forEach {
+                rule.onNodeWithText(it, useUnmergedTree = true).assertExists()
+            }
+            rule.onNodeWithText("Golden ratio").performClick()
+            rule.onNodeWithText("Golden ratio ▾").assertIsDisplayed().performClick()
+            rule.onNodeWithText("Off").performClick()
+            rule.onNodeWithText("Off ▾").assertIsDisplayed()
             rule.onNodeWithText("Both").assertDoesNotExist()
             rule.onNodeWithText("System crop").assertDoesNotExist()
             rule.onNodeWithText("Home").performClick()
