@@ -4,6 +4,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.chromora.app.saved.SavedRepository
+import com.chromora.app.data.Filters
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,64 @@ import org.junit.Test
 import java.io.File
 
 class SettingsRailPersistenceTest {
+    @Test fun amoledCustomThemeAlwaysUsesOnePoint() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("amoled-points-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            val points = listOf(ThemePoint(10, 60, 75, 20, 25), ThemePoint(120, 70, 80, 80, 30), ThemePoint(240, 50, 90, 50, 80))
+            val style = CustomThemeStyle(harmony = "Triadic")
+            repo.applyCustomTheme(points, style, "AMOLED")
+            assertEquals(points.take(1), repo.settings.first().gradientPoints)
+            assertEquals("Auto", repo.settings.first().customThemeStyle.harmony)
+            repo.applyCustomTheme(points, style, "Dark")
+            repo.setAppearance("AMOLED")
+            assertEquals(points.take(1), repo.settings.first().gradientPoints)
+            val oldTheme = ThemeBackup.fromSettings(AppSettings(appearance = "AMOLED", palette = "Custom", gradientPoints = points, customPoints = points.map { it.hue }, customThemeStyle = style))
+            repo.importTheme(oldTheme)
+            assertEquals(points.take(1), repo.settings.first().gradientPoints)
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
+    @Test fun customThemeAndModeApplyTogether() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("custom-theme-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            val points = listOf(ThemePoint(10, 60, 75, 20, 25, wheelAngle = 0))
+            val style = CustomThemeStyle(texture = "Grain", textureAmount = 25)
+            repo.applyCustomTheme(points, style, "Dark")
+            val saved = repo.settings.first()
+            assertEquals("Custom", saved.palette)
+            assertEquals("Dark", saved.appearance)
+            assertEquals(points, saved.gradientPoints)
+            assertEquals(style, saved.customThemeStyle)
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
+    @Test fun searchDefaultsSaveValidatedFiltersAndReportFailure() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("search-defaults-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        val viewModels = ViewModelStore()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            val model = SettingsViewModel(repo, ImageCacheSettings(context), SavedRepository(context), context)
+            viewModels.put("settings", model)
+            val selected = Filters(anime = false, sorting = "views", ratios = "16x9")
+            val saved = CompletableDeferred<Boolean>()
+            model.saveSearchDefaults(selected) { saved.complete(it) }
+            assertTrue(withTimeout(5000) { saved.await() })
+            assertEquals(selected, repo.settings.first().defaultFilters)
+            val failed = CompletableDeferred<Boolean>()
+            model.saveSearchDefaults(Filters(general = false, anime = false, people = false)) { failed.complete(it) }
+            assertFalse(withTimeout(5000) { failed.await() })
+            assertEquals(selected, repo.settings.first().defaultFilters)
+        } finally { viewModels.clear(); job.cancelAndJoin(); file.delete() }
+    }
     @Test fun experimentalRotationDefaultsOffAndPersists() = runBlocking {
         val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         val file = File.createTempFile("rotation-test-", ".preferences_pb", directory)

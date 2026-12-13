@@ -38,6 +38,12 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     val cacheRestartPrompt = cacheRestartPromptState.asStateFlow()
     private val huePreviewState = MutableStateFlow<Int?>(null)
     val huePreview = huePreviewState.asStateFlow()
+    private val gradientPreviewState = MutableStateFlow<List<ThemePoint>?>(null)
+    val gradientPreview = gradientPreviewState.asStateFlow()
+    private val stylePreviewState = MutableStateFlow<CustomThemeStyle?>(null)
+    val stylePreview = stylePreviewState.asStateFlow()
+    private val styleSaveMutex = kotlinx.coroutines.sync.Mutex()
+    private val gradientSaveMutex = kotlinx.coroutines.sync.Mutex()
     init {
         viewModelScope.launch {
             try {
@@ -130,9 +136,59 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
             }
         }
     }
-    fun surfaceTone(v: String) = save { repo.setSurfaceTone(v) }
-    fun elevation(v: Int) = save { repo.setElevation(v) }
+    fun customPoints(v: List<Int>) = save { repo.setCustomPoints(v) }
+    fun previewGradient(v: List<ThemePoint>) { gradientPreviewState.value = v }
+    fun clearGradientPreview() { gradientPreviewState.value = null }
+    fun previewThemeStyle(v: CustomThemeStyle) { stylePreviewState.value = v }
+    fun clearThemeStylePreview() { stylePreviewState.value = null }
+    fun saveThemeStyle(v: CustomThemeStyle) {
+        stylePreviewState.value = v
+        viewModelScope.launch {
+            styleSaveMutex.lock()
+            try {
+                repo.setCustomThemeStyle(v)
+                settings.first { it.customThemeStyle == v || (it.palette == "Custom" && it.appearance == "AMOLED" && it.customThemeStyle == v.copy(harmony = "Auto")) }
+                if (stylePreviewState.value == v) stylePreviewState.value = null
+                messageState.value = null
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { if (stylePreviewState.value == v) stylePreviewState.value = null; messageState.value = "Could not save this setting. Please try again." }
+            finally { styleSaveMutex.unlock() }
+        }
+    }
+    fun applyCustomTheme(points: List<ThemePoint>, style: CustomThemeStyle, appearance: String, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try { repo.applyCustomTheme(points, style, appearance); messageState.value = null; onComplete(true) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { messageState.value = "Could not save this theme. Please try again."; onComplete(false) }
+        }
+    }
+    fun saveGradient(v: List<ThemePoint>) {
+        gradientPreviewState.value = v
+        viewModelScope.launch {
+            gradientSaveMutex.lock()
+            try {
+                repo.setGradientPoints(v)
+                settings.first { it.gradientPoints == v || (it.palette == "Custom" && it.appearance == "AMOLED" && it.gradientPoints == v.take(1)) }
+                if (gradientPreviewState.value == v) gradientPreviewState.value = null
+                messageState.value = null
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) {
+                if (gradientPreviewState.value == v) gradientPreviewState.value = null
+                messageState.value = "Could not save this setting. Please try again."
+            } finally { gradientSaveMutex.unlock() }
+        }
+    }
     fun defaultFilters(v: Filters) = save { repo.setDefaultFilters(v) }
+    fun saveSearchDefaults(v: Filters, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                repo.setDefaultFilters(v)
+                messageState.value = null
+                onComplete(true)
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { onComplete(false) }
+        }
+    }
     fun saveFilterPreset(name: String, value: Filters) = save { repo.saveFilterPreset(name, value) }
     fun deleteFilterPreset(name: String) = save { repo.deleteFilterPreset(name) }
     fun resetAppearance() = save { repo.resetAppearance() }

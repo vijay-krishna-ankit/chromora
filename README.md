@@ -7,7 +7,11 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 ## At a glance
 
 - **Discover:** Browse the latest SFW wallpapers, search and filter by category, size, color, ratio and more, or open a shared Wallhaven link directly.
+- **Set Home defaults:** Use Set as Default below the search filters to save the selected filters for future Home browsing; search text is not included.
 - **Make it yours:** Explore themes, colors, layout and motion settings. Preview and position an image before applying it to your Home screen, Lock screen, or both.
+- **Custom colors:** Choose one, two or three points on a segmented harmony ring; the popup itself responds as you edit. Wheel artwork and background textures are cached to keep dragging responsive. Light, dark and AMOLED modes are available in the editor. AMOLED uses a black background and a single color point.
+- **Grid layout:** Adjust thumbnail corners, spacing, column count and the go-to-top animation in Feed layout.
+- **Settings at a glance:** Each settings category has a distinct icon color that adapts to light and dark themes.
 - **Compose the crop:** The wallpaper preview offers a dropdown with rule of thirds, square grid, diagonal + square, golden ratio, center cross, and off. Guides appear only in the preview.
 - **Browse in the viewer:** Swipe between wallpapers with cached thumbnails and recent images for transitions, plus optional preloading of neighbors.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Likes are stored on your device, not synced to Wallhaven.
@@ -15,6 +19,7 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Personalize the launcher:** Choose unlocked icon styles, including textured Cyberpunk and Aurora designs, with matching loading screens.
 - Unknown-rated images remain hidden in the viewer until their rating is known.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
+- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Use the viewer's rating icon to review or change a local rating, or optionally verify the original; unknown ratings show an animated warning.
 
 There’s also a nice surprise waiting for curious explorers. ✨
 

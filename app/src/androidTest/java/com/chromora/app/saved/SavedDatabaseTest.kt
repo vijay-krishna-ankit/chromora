@@ -10,6 +10,18 @@ import org.junit.Test
 import java.util.UUID
 
 class SavedDatabaseTest {
+    @Test fun favoriteRatingCanBeChangedLater() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, SavedDatabase::class.java).build()
+        try {
+            val dao = db.favorites()
+            dao.insert(FavoriteEntity("abc123", "unknown", null, 0, 0, 1))
+            dao.setRating("abc123", "sketchy")
+            assertEquals("sketchy", dao.find("abc123")?.purity)
+            dao.setRating("abc123", "sfw")
+            assertEquals("sfw", dao.find("abc123")?.purity)
+        } finally { db.close() }
+    }
     @Test fun migrationKeepsFavorites() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "migration-test-${UUID.randomUUID()}.db"

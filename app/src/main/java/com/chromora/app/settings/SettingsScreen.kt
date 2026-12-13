@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -84,7 +85,7 @@ internal enum class SettingsSection(val title: String, val icon: Int) {
 @Composable
 internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewModel, allowNsfw: Boolean, section: SettingsSection,
     onSectionSelected: (SettingsSection) -> Unit, onDefaultFiltersChanged: () -> Unit, onAppLockChange: (Boolean) -> Unit,
-    onChooseDownloadFolder: () -> Unit, onUseDefaultDownloadFolder: () -> Unit) {
+    onChooseDownloadFolder: () -> Unit, onUseDefaultDownloadFolder: () -> Unit, onFindExistingDownloads: () -> Unit) {
     val settings by model.settings.collectAsStateWithLifecycle()
     val huePreview by model.huePreview.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
@@ -96,6 +97,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     val haptics = rememberChromoraHaptics()
     BackHandler(enabled = section != SettingsSection.OVERVIEW) { onSectionSelected(SettingsSection.OVERVIEW) }
     var editFilters by rememberSaveable { mutableStateOf(false) }
+    var showCustomTheme by rememberSaveable { mutableStateOf(false) }
     var buildTapCount by remember { mutableIntStateOf(0) }
     var showIconUnlock by remember { mutableStateOf(false) }
     var kittenPeeks by remember { mutableStateOf(emptyList<KittenPeek>()) }
@@ -143,7 +145,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     LaunchedEffect(section) {
         while (section == SettingsSection.STORAGE) { model.refreshCacheUsage(); delay(2000) }
     }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxSize(), color = if (settings.palette == "Custom" && settings.appearance != "AMOLED") Color.Transparent else MaterialTheme.colorScheme.surface) {
         Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -152,7 +154,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to Settings")
                     }
                 }
-                Text(section.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(horizontal = if (section == SettingsSection.OVERVIEW) 12.dp else 4.dp))
+                Text(if (section == SettingsSection.MOTION) SettingsSection.LAYOUT.title else section.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(horizontal = if (section == SettingsSection.OVERVIEW) 12.dp else 4.dp))
             }
             HorizontalDivider()
             val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -202,34 +204,28 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                         }
                         SettingsSection.APPEARANCE -> {
                             ChoiceGroup("Mode", SettingsRepository.appearances, settings.appearance, model::appearance)
-                            PaletteChoices(settings.palette, huePreview ?: settings.customHue, model::palette)
-                            Text("System colors use your device's Material You palette.", style = MaterialTheme.typography.bodySmall)
-                            if (settings.palette == "Custom") {
-                                var hue by remember { mutableFloatStateOf(settings.customHue.toFloat()) }
-                                LaunchedEffect(settings.customHue, huePreview) { if (huePreview == null) hue = settings.customHue.toFloat() }
-                                DisposableEffect(model) { onDispose { model.clearHuePreview() } }
-                                Text("Custom accent hue", style = MaterialTheme.typography.titleSmall)
-                                Slider(value = hue, onValueChange = { hue = it; model.previewCustomHue(it.toInt()) }, onValueChangeFinished = { model.customHue(hue.toInt()) }, valueRange = 0f..359f)
-                                Text("Drag to preview; release to save your accent.", style = MaterialTheme.typography.bodySmall)
+                            PaletteChoices(settings.palette, huePreview ?: settings.customHue, settings.gradientPoints) { name ->
+                                if (name == "Custom") showCustomTheme = true else model.palette(name)
                             }
-                            ChoiceGroup("Surface tone", SettingsRepository.surfaceTones, settings.surfaceTone, model::surfaceTone)
+                            if (settings.palette == "Custom") {
+                                OutlinedButton(onClick = { showCustomTheme = true }) { Text("Edit custom theme") }
+                                if (settings.appearance == "AMOLED") Text("AMOLED keeps the background black; switch mode to see the gradient.", style = MaterialTheme.typography.bodySmall)
+                            }
                             ChoiceGroup("Text size", listOf("90%", "100%", "110%", "120%"), "${settings.fontScale}%") { model.fontScale(it.removeSuffix("%").toInt()) }
                             OutlinedButton(onClick = model::resetAppearance) { Text("Reset appearance and layout") }
                             Text("Theme files include appearance and layout, never your API key or filters.", style = MaterialTheme.typography.bodySmall)
                             ThemeTransferActions(model)
                         }
-                        SettingsSection.LAYOUT -> {
+                        SettingsSection.LAYOUT, SettingsSection.MOTION -> {
                             ChoiceGroup("Phone columns", listOf("2", "3", "4", "5"), settings.columns.toString()) { model.columns(it.toInt()) }
                             Text("Larger screens adapt to the available width.", style = MaterialTheme.typography.bodySmall)
                             ChoiceGroup("Thumbnail corners", listOf("0", "8", "16", "24"), settings.corners.toString()) { model.corners(it.toInt()) }
-                            ChoiceGroup("Thumbnail elevation", listOf("0", "2", "4", "8"), settings.elevation.toString()) { model.elevation(it.toInt()) }
                             ChoiceGroup("Spacing", listOf("Compact", "Comfortable", "Roomy"), when (settings.spacing) { 4 -> "Compact"; 16 -> "Roomy"; else -> "Comfortable" }) { model.spacing(when (it) { "Compact" -> 4; "Roomy" -> 16; else -> 10 }) }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) { Text("Fill thumbnails"); Text("Crop images to fill their tiles", style = MaterialTheme.typography.bodySmall) }
                                 Switch(checked = settings.crop, onCheckedChange = { haptics.selection(); model.crop(it) })
                             }
-                        }
-                        SettingsSection.MOTION -> {
+                            HorizontalDivider()
                             ChoiceGroup("Go-to-top animation", listOf("Off", "Standard"), if (settings.motion == "Off") "Off" else "Standard", model::motion)
                             Text("System animation settings are respected.", style = MaterialTheme.typography.bodySmall)
                         }
@@ -246,6 +242,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             Text("Choose where saved wallpapers are written. Android grants access only to the folder you select.", style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick = onChooseDownloadFolder) { Text("Choose download folder") }
                             if (settings.downloadFolderUri != null) TextButton(onClick = onUseDefaultDownloadFolder) { Text("Use Pictures/Chromora") }
+                            if (settings.downloadFolderUri == null) TextButton(onClick = onFindExistingDownloads) { Text("Find existing images") }
                             Text("Image cache", style = MaterialTheme.typography.titleSmall)
                             val usage = cacheUsage
                             val locale = LocalConfiguration.current.locales[0]
@@ -358,6 +355,9 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
         showIconUnlock = false
         retractKittens = true
     })
+    if (showCustomTheme) CustomThemeDialog(settings.gradientPoints, settings.customPoints, settings.customHue, settings.customThemeStyle,
+        appearance = settings.appearance,
+        onApply = model::applyCustomTheme, onDismiss = { showCustomTheme = false })
     if (editFilters) FilterDialog(initial = settings.defaultFilters, onDismiss = { editFilters = false }, allowNsfw = allowNsfw, settingsModel = model,
         title = "Home defaults", actionLabel = "Save defaults", description = "These filters are applied when you return to Home.", onApply = { value: Filters ->
         val error = value.validate()
@@ -544,12 +544,13 @@ private fun IconPackUnlockedDialog(selectedIcon: Int, animate: Boolean, onDismis
 }
 
 @Composable
-private fun PaletteChoices(selected: String, customHue: Int, onSelect: (String) -> Unit) {
+private fun PaletteChoices(selected: String, customHue: Int, customPoints: List<ThemePoint>, onSelect: (String) -> Unit) {
     val haptics = rememberChromoraHaptics()
     Text("Colors", style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         SettingsRepository.palettes.forEach { name ->
-            val (first, second) = paletteSwatches(name, customHue)
+            val (first, second) = if (name == "Custom" && customPoints.isNotEmpty())
+                customPoints[0].color() to customPoints.getOrElse(1) { customPoints[0] }.color() else paletteSwatches(name, customHue)
             FilterChip(selected = name == selected, onClick = { haptics.selection(); onSelect(name) }, label = { Text(name) }, leadingIcon = {
                 Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
                     Box(Modifier.size(15.dp).background(first, CircleShape))
@@ -563,12 +564,12 @@ private fun PaletteChoices(selected: String, customHue: Int, onSelect: (String) 
 @Composable
 internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.compose.ui.unit.Dp, onSelect: (SettingsSection) -> Unit) {
     val haptics = rememberChromoraHaptics()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val descriptions = mapOf(
         SettingsSection.ACCOUNT to "Connect or manage your Wallhaven account",
         SettingsSection.PRIVACY to "App lock, content ratings and thumbnail blur",
         SettingsSection.APPEARANCE to "Themes, colors, fonts and appearance",
-        SettingsSection.LAYOUT to "Wallpaper grid, spacing and image fit",
-        SettingsSection.MOTION to "Scrolling and interface motion",
+        SettingsSection.LAYOUT to "Wallpaper grid, image fit and motion",
         SettingsSection.STORAGE to "Image cache, downloads and preloading",
         SettingsSection.EXPERIMENTAL to "Preview features still in development",
         SettingsSection.ABOUT to "App information, licenses and custom icons"
@@ -580,7 +581,9 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
         Text("Make Chromora yours", style = MaterialTheme.typography.titleMedium)
         Text("Choose a category to manage.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(2.dp))
-        SettingsSection.entries.filter { it != SettingsSection.OVERVIEW }.forEach { item ->
+        // Retain the old enum value for restored screen state, without listing a separate category.
+        SettingsSection.entries.filter { it != SettingsSection.OVERVIEW && it != SettingsSection.MOTION }.forEach { item ->
+            val (iconBackground, iconColor) = settingsIconColors(item, dark)
             Card(
                 onClick = { haptics.click(); onSelect(item) },
                 modifier = Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
@@ -588,8 +591,8 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(item.icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(iconBackground), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(item.icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -602,6 +605,20 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
             }
         }
     }
+}
+
+private fun settingsIconColors(section: SettingsSection, dark: Boolean): Pair<Color, Color> {
+    val (lightBackground, lightIcon, darkBackground, darkIcon) = when (section) {
+        SettingsSection.ACCOUNT -> listOf(Color(0xFFE4E2FF), Color(0xFF443A92), Color(0xFF373159), Color(0xFFD0C7FF))
+        SettingsSection.PRIVACY -> listOf(Color(0xFFFFE1E3), Color(0xFF923A4D), Color(0xFF592B38), Color(0xFFFFB5BE))
+        SettingsSection.APPEARANCE -> listOf(Color(0xFFF5DFFF), Color(0xFF793887), Color(0xFF4E2A58), Color(0xFFEBB5F3))
+        SettingsSection.LAYOUT -> listOf(Color(0xFFD8EBFF), Color(0xFF285C93), Color(0xFF244465), Color(0xFFA7CBFF))
+        SettingsSection.STORAGE -> listOf(Color(0xFFD5F0E6), Color(0xFF176B50), Color(0xFF1E4B3D), Color(0xFF96DCC0))
+        SettingsSection.EXPERIMENTAL -> listOf(Color(0xFFFFE9C7), Color(0xFF80520C), Color(0xFF523B1D), Color(0xFFFFCC80))
+        SettingsSection.ABOUT -> listOf(Color(0xFFFFE3D7), Color(0xFF90472C), Color(0xFF593529), Color(0xFFFFB99C))
+        else -> listOf(Color(0xFFE4E2FF), Color(0xFF443A92), Color(0xFF373159), Color(0xFFD0C7FF))
+    }
+    return if (dark) darkBackground to darkIcon else lightBackground to lightIcon
 }
 
 @Composable

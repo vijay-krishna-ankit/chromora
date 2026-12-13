@@ -3,6 +3,7 @@ package com.chromora.app.saved
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chromora.app.data.Wallpaper
+import com.chromora.app.data.Purity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -52,4 +53,9 @@ class SavedViewModel @Inject constructor(private val repository: SavedRepository
         catch (_: Exception) { mutableError.value = "Couldn't update local favorites. Please try again." }
     } }
     fun addFavorite(item: Wallpaper) = change { repository.add(item) }
+    fun setFavoriteRating(id: String, purity: Purity, onComplete: (Boolean) -> Unit = {}) { viewModelScope.launch {
+        try { repository.setFavoriteRating(id, purity); mutableError.value = null; onComplete(true) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { mutableError.value = "Could not save the rating. Please try again."; onComplete(false) }
+    } }
 }

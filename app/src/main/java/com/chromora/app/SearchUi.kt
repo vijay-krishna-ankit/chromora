@@ -23,6 +23,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +79,8 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
     var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(if (allowNsfw) state.filters else state.filters.withoutNsfw()) }
     LaunchedEffect(allowNsfw) { if (!allowNsfw) filters = filters.withoutNsfw() }
     var error by remember { mutableStateOf<String?>(null) }
+    var defaultMessage by remember { mutableStateOf<String?>(null) }
+    var savingDefaults by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
     fun submit() {
         haptics.click()
@@ -90,6 +93,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
         draft = ""
         filters = Filters()
         error = null
+        defaultMessage = null
     }
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -126,14 +130,40 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Refine results", style = MaterialTheme.typography.titleLarge)
-                    Text("Filters are combined with your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { resetAll() }) { Text("Reset all") }
+            Column(Modifier.fillMaxWidth()) {
+                Text("Refine results", style = MaterialTheme.typography.titleLarge)
+                Text("Filters are combined with your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilterSections(filters, { filters = it; error = null }, allowNsfw)
+            FilterSections(filters, { filters = it; error = null; defaultMessage = null }, allowNsfw)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              OutlinedButton(onClick = { resetAll() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Reset")
+              }
+              OutlinedButton(enabled = !savingDefaults, onClick = {
+                haptics.click()
+                val selected = if (allowNsfw) filters else filters.withoutNsfw()
+                val validation = selected.validate()
+                if (validation != null) defaultMessage = validation
+                else {
+                    savingDefaults = true
+                    defaultMessage = null
+                    settingsModel.saveSearchDefaults(selected) { success ->
+                        savingDefaults = false
+                        defaultMessage = if (!success) "Could not save defaults. Please try again."
+                            else if (filters == selected) "Saved as Home defaults."
+                            else "Previous selection saved as Home defaults."
+                    }
+                }
+              }, modifier = Modifier.weight(1.4f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (savingDefaults) "Saving…" else "Set as Default")
+              }
+            }
+            defaultMessage?.let { Text(it, color = if (it == "Saved as Home defaults." || it == "Previous selection saved as Home defaults.") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            Text("Used when Home loads its saved defaults. Your search text is not included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (draft.isBlank()) "Show wallpapers" else "Search wallpapers")
             }
@@ -145,7 +175,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
         confirmButton = { TextButton(onClick = { haptics.click(); model.clearHistory(); confirmClear = false }) { Text("Clear history") } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
     if (showPresets) FilterPresetDialog(settingsModel, filters, allowNsfw,
-        onSelect = { filters = it; showPresets = false }, onDismiss = { showPresets = false })
+        onSelect = { filters = it; defaultMessage = null; showPresets = false }, onDismiss = { showPresets = false })
 }
 
 @Composable

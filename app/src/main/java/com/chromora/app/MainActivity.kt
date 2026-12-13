@@ -59,7 +59,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
@@ -114,9 +113,13 @@ import com.chromora.app.settings.AppSettings
 import com.chromora.app.settings.presetColorScheme
 import com.chromora.app.settings.navigationSelectionColors
 import com.chromora.app.settings.improveTonalButtons
+import com.chromora.app.settings.resolveThemeSurfaces
+import com.chromora.app.settings.ThemeGradientBackground
+import com.chromora.app.settings.legacyThemePoints
 import com.chromora.app.saved.SavedViewModel
 import com.chromora.app.viewer.DownloadsViewModel
 import com.chromora.app.viewer.DownloadedImage
+import com.chromora.app.viewer.RatingWarningButton
 import com.chromora.app.viewer.downloadJobId
 import com.chromora.app.viewer.DOWNLOAD_PROGRESS
 import androidx.work.WorkInfo
@@ -331,6 +334,12 @@ class MainActivity : FragmentActivity() {
             val settings by settingsModel.settings.collectAsStateWithLifecycle()
             val initialSettings by settingsModel.initialSettings.collectAsStateWithLifecycle()
             val huePreview by settingsModel.huePreview.collectAsStateWithLifecycle()
+            val gradientPreview by settingsModel.gradientPreview.collectAsStateWithLifecycle()
+            val stylePreview by settingsModel.stylePreview.collectAsStateWithLifecycle()
+            val displaySettings = if (settings.palette == "Custom") settings.copy(
+                gradientPoints = gradientPreview ?: settings.gradientPoints,
+                customPoints = gradientPreview?.map { it.hue } ?: settings.customPoints,
+                customThemeStyle = stylePreview ?: settings.customThemeStyle) else settings
             val exploreModel: ExploreViewModel = viewModel()
             val exploreState by exploreModel.state.collectAsStateWithLifecycle()
             var splashTimedOut by remember { mutableStateOf(false) }
@@ -349,7 +358,7 @@ class MainActivity : FragmentActivity() {
             }
             val showSplash = !startupFinished
             LaunchedEffect(initialSettings) { initialSettings?.let { observeInitialAppLock(it.appLockEnabled) } }
-            ChromoraTheme(if (huePreview != null && settings.palette == "Custom") settings.copy(customHue = huePreview!!) else settings,
+            ChromoraTheme(if (huePreview != null && settings.palette == "Custom") displaySettings.copy(customHue = huePreview!!) else displaySettings,
                 systemBarsLightOverride = when {
                     showSplash -> settings.selectedAppIcon !in listOf(1, 2, 3)
                     viewerId != null && appLockSettingInitialized.value && appUnlockedState.value -> false
@@ -360,7 +369,7 @@ class MainActivity : FragmentActivity() {
                 } else if (appLockEnabledState.value && !appUnlockedState.value) {
                     AppLockScreen(deviceHasSecureLock(), onUnlock = ::authenticateToUnlock, onSetupLock = ::openDeviceLockSettings)
                 } else if (showSplash) ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
-                else ExploreScreen(settings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
+                else ExploreScreen(displaySettings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
                     onDeepLinkConsumed = { id -> if (pendingDeepLink.value == id) pendingDeepLink.value = null },
                     viewerId = viewerId, onViewerIdChange = { viewerId = it },
                     setWindowProtection = ::setContentWindowProtection,
@@ -438,14 +447,9 @@ private fun ChromoraTheme(settings: AppSettings, systemBarsLightOverride: Boolea
     }
     val base = if (settings.palette == "System") {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else presetColorScheme(settings.palette, dark, settings.customHue)
-    val surfaceColor = when (settings.surfaceTone) {
-        "Warm" -> if (dark) Color(0xFF211A18) else Color(0xFFFFF9F4)
-        "Cool" -> if (dark) Color(0xFF161C22) else Color(0xFFF6FAFF)
-        else -> null
-    }
-    val toned = if (surfaceColor != null) base.copy(background = surfaceColor, surface = surfaceColor, surfaceContainer = surfaceColor) else base
-    val surfaces = if (settings.appearance == "AMOLED") toned.copy(background = Color.Black, surface = Color.Black, surfaceContainer = Color.Black, surfaceContainerLow = Color.Black, surfaceContainerHigh = Color(0xFF101010)) else toned
+    } else presetColorScheme(settings.palette, dark, settings.customHue,
+        settings.gradientPoints.map { it.hue }.ifEmpty { settings.customPoints }, settings.gradientPoints)
+    val surfaces = resolveThemeSurfaces(base, settings.appearance)
     val colors = if (settings.palette == "Cyberpunk") surfaces else improveTonalButtons(surfaces)
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * settings.fontScale / 100f)) {
@@ -474,6 +478,22 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     }
     var showDownloadSetup by rememberSaveable { mutableStateOf(false) }
     var downloadFolderError by rememberSaveable { mutableStateOf<String?>(null) }
+    val imageReadPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    val imageAccessPicker = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        downloadsModel.refresh()
+        val fullAccess = ContextCompat.checkSelfPermission(context, imageReadPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val partialAccess = Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!fullAccess) Toast.makeText(context, if (partialAccess) "Only selected images can be found in Pictures/Chromora." else "Existing images may be unavailable. Photo access can be changed in Android app settings.", Toast.LENGTH_LONG).show()
+    }
+    fun requestExistingImages() {
+        if (ContextCompat.checkSelfPermission(context, imageReadPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED) downloadsModel.refresh()
+        else imageAccessPicker.launch(if (Build.VERSION.SDK_INT >= 34) arrayOf(imageReadPermission, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) else arrayOf(imageReadPermission))
+    }
+    fun useDefaultDownloadFolder() {
+        settingsModel.downloadFolder(null)
+        showDownloadSetup = false
+        requestExistingImages()
+    }
     LaunchedEffect(initialSettings, settings.downloadFolderSetupComplete) {
         if (initialSettings != null && !settings.downloadFolderSetupComplete) showDownloadSetup = true
     }
@@ -482,7 +502,6 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 settingsModel.downloadFolder(uri.toString())
-                downloadsModel.refresh()
                 downloadFolderError = null
                 showDownloadSetup = false
             }.onFailure { downloadFolderError = "Chromora could not keep access to that folder. Please choose another folder." }
@@ -501,6 +520,11 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var viewerItems by remember { mutableStateOf<List<Wallpaper>?>(null) }
     var viewerSavedUris by remember { mutableStateOf<Map<String, android.net.Uri>>(emptyMap()) }
+    var localViewerUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var ratingEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var verifyEntry by remember { mutableStateOf<DownloadedImage?>(null) }
+    var verifying by remember { mutableStateOf(false) }
+    var verifyMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(deepLinkId) {
         val id = deepLinkId ?: return@LaunchedEffect
         savedOpen = false; settingsOpen = false; searchOpen = false
@@ -595,6 +619,10 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
       SideEffect { setWindowProtection(hasSensitiveItems) }
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Box(Modifier.fillMaxSize().onSizeChanged { pageWidthPx = it.width.toFloat() }) {
+        if (settings.palette == "Custom" && settings.appearance != "AMOLED") {
+            ThemeGradientBackground(settings.gradientPoints.ifEmpty { legacyThemePoints(settings.customPoints, settings.customHue) },
+                MaterialTheme.colorScheme.background, settings.customThemeStyle, Modifier.matchParentSize())
+        }
         val contentInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         if (homeVisible && (showPullPrompt || state.refreshing || refreshIndicatorActive)) {
             Box(Modifier.align(Alignment.TopCenter).then(contentInsets).fillMaxWidth().height(80.dp)
@@ -645,14 +673,16 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     onSectionSelected = { settingsSection = it }, onDefaultFiltersChanged = { settingsDefaultsChanged = true },
                     onAppLockChange = onAppLockChange,
                     onChooseDownloadFolder = { downloadFolderPicker.launch(null) },
-                    onUseDefaultDownloadFolder = { settingsModel.downloadFolder(null); downloadsModel.refresh() })
+                    onUseDefaultDownloadFolder = ::useDefaultDownloadFolder,
+                    onFindExistingDownloads = ::requestExistingImages)
             } else if (searchOpen) {
                 SearchPanel(model, allowNsfw = account.connected, settingsModel = settingsModel,
                     onClose = { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
             } else if (savedOpen) {
-                LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom) { wallpaper, items, uris ->
-                    viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
-                }
+                LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom,
+                    onOpenLocal = { localViewerUri = it.uri }, onOpen = { wallpaper, items, uris ->
+                        viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
+                    })
             } else {
             FeedHeader(
                 selectedIcon = settings.selectedAppIcon,
@@ -727,23 +757,69 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Choose where Chromora saves wallpapers. Selecting a custom folder grants Chromora access to that folder; you can change it later in Settings → Storage.")
-                    Text("The default Pictures/Chromora folder works without broad storage access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("The default is Pictures/Chromora. To find images already in that folder, Android may ask for photo access; new downloads work without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     downloadFolderError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = { TextButton(onClick = { downloadFolderError = null; downloadFolderPicker.launch(null) }) { Text("Choose folder") } },
-            dismissButton = { TextButton(onClick = { settingsModel.downloadFolder(null); showDownloadSetup = false }) { Text("Use default") } }
+            dismissButton = { TextButton(onClick = ::useDefaultDownloadFolder) { Text("Use default") } }
         )
       }
       }
     }
-    viewerId?.let { id -> WallpaperViewer(id = id, items = viewerItems ?: state.items, settings = settings, allowNsfw = account.connected,
+    val liveViewerItems = (viewerItems ?: state.items).map { item ->
+        val uri = viewerSavedUris[item.id] ?: downloadedImageUris[item.id]
+        val downloaded = uri?.let { target -> downloadedImages.firstOrNull { it.uri == target } }
+        val favorite = favorites.firstOrNull { it.id == item.id }
+        item.copy(purity = if (uri != null) downloaded?.purity ?: Purity.UNKNOWN else favorite?.purity ?: item.purity)
+    }.let { items ->
+        val currentId = viewerId
+        val image = currentId?.let { id -> downloadedImages.firstOrNull { it.uri == (viewerSavedUris[id] ?: downloadedImageUris[id]) } }
+        if (currentId != null && image != null && items.none { it.id == currentId }) items + Wallpaper(currentId, image.purity, null, image.width, image.height) else items
+    }
+    viewerId?.let { id ->
+        val image = (viewerSavedUris[id] ?: downloadedImageUris[id])?.let { uri -> downloadedImages.firstOrNull { it.uri == uri } }
+        val favorite = favorites.firstOrNull { it.id == id }
+        WallpaperViewer(id = id, items = liveViewerItems, settings = settings, allowNsfw = account.connected,
         isFavorite = favorites.any { it.id == id }, onToggleFavorite = savedModel::toggle, favoriteError = savedError,
         collections = collections, onAddToCollection = savedModel::addToCollection,
         onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); viewerItems = null; viewerSavedUris = emptyMap() },
         onTagSearch = { tag -> onViewerIdChange(null); savedOpen = false; viewerSavedUris = emptyMap(); model.searchTag(tag) },
         setWindowProtection = setWindowProtection,
-        savedItemUri = viewerSavedUris[id] ?: downloadedImageUris[id], savedItemUris = downloadedImageUris + viewerSavedUris) }
+        savedItemUri = viewerSavedUris[id] ?: downloadedImageUris[id], savedItemUris = downloadedImageUris + viewerSavedUris,
+        localRatingOverrides = favorites.associate { it.id to it.purity },
+        onReviewRating = if (image != null || favorite != null) {
+            { ratingEntry = LibraryEntry("wallpaper:$id", favorite, image, id, favorite != null) }
+        } else null)
+    }
+    localViewerUri?.let { uri ->
+        downloadedImages.firstOrNull { it.uri == uri }?.let { image ->
+            LocalDownloadedViewer(image, settings, state.filters, account.connected,
+                onClose = { localViewerUri = null }, onReview = { ratingEntry = LibraryEntry("uri:$uri", null, image, null, false) })
+        }
+    }
+    ratingEntry?.let { entry ->
+        UnknownRatingDialog(entry.download?.name ?: entry.wallpaperId.orEmpty(), entry.wallpaperId, entry.purity == Purity.UNKNOWN, entry.download != null,
+            onSetWallhaven = { done ->
+                val download = entry.download
+                if (download != null) downloadsModel.setWallhavenRating(download, done)
+                else if (entry.wallpaperId != null) downloadsModel.lookupRating(entry.wallpaperId) { purity ->
+                    if (purity == null) done(false) else savedModel.setFavoriteRating(entry.wallpaperId, purity, done)
+                } else done(false)
+            }, onDismiss = { ratingEntry = null }, onMark = { purity, done ->
+                if (entry.download != null) downloadsModel.markRating(entry.download, purity, done)
+                else if (entry.liked && entry.wallpaperId != null) savedModel.setFavoriteRating(entry.wallpaperId, purity, done)
+                else done(false)
+            }, onVerify = entry.download?.takeIf { it.filenameRated }?.let { image -> { ratingEntry = null; verifyEntry = image } })
+    }
+    verifyEntry?.let { image -> AlertDialog(onDismissRequest = { if (!verifying) { verifyEntry = null; verifyMessage = null } },
+        title = { Text("Verify this file?") },
+        text = { Text(verifyMessage ?: "The rating currently comes from the filename. Verification compares this file with the Wallhaven original and may download up to 50 MB.") },
+        confirmButton = { if (verifyMessage == null) TextButton(enabled = !verifying, onClick = {
+            verifying = true
+            downloadsModel.verifyOriginal(image) { message -> verifying = false; verifyMessage = message }
+        }) { Text(if (verifying) "Checking…" else "Verify") } },
+        dismissButton = { TextButton(enabled = !verifying, onClick = { verifyEntry = null; verifyMessage = null }) { Text(if (verifyMessage == null) "Cancel" else "Done") } }) }
 }
 @Composable
 internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
@@ -799,16 +875,20 @@ private data class LibraryEntry(
     val download: DownloadedImage?,
     val wallpaperId: String?,
     val liked: Boolean
-)
+) {
+    // A local file's own classification takes precedence over a same-named favorite.
+    val purity: Purity get() = download?.purity ?: wallpaper?.purity ?: Purity.UNKNOWN
+}
 
 @Composable
 private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<DownloadedImage>, downloadJobs: List<WorkInfo>,
     downloadsModel: DownloadsViewModel, error: String?, settings: AppSettings, filters: Filters, privacy: PrivacyOptions,
-    allowNsfw: Boolean, navigationBottom: androidx.compose.ui.unit.Dp, onOpen: (Wallpaper, List<Wallpaper>, Map<String, android.net.Uri>) -> Unit) {
+    allowNsfw: Boolean, navigationBottom: androidx.compose.ui.unit.Dp, onOpenLocal: (DownloadedImage) -> Unit,
+    onOpen: (Wallpaper, List<Wallpaper>, Map<String, android.net.Uri>) -> Unit) {
     var libraryFilter by rememberSaveable { mutableStateOf("Both") }
     val haptics = rememberChromoraHaptics()
-    val context = LocalContext.current
     val downloadError by downloadsModel.error.collectAsStateWithLifecycle()
+    val checkingRatings by downloadsModel.checkingRatings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { downloadsModel.refresh() }
     val downloadsById = remember(downloadedImages) {
         downloadedImages.filter { it.wallpaperId != null }.groupBy { it.wallpaperId!! }.mapValues { it.value.first() }
@@ -837,7 +917,7 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
         }
     }
     val viewerItems = remember(visibleEntries) {
-        visibleEntries.mapNotNull { entry -> entry.wallpaperId?.let { id -> entry.wallpaper ?: Wallpaper(id, entry.download?.purity ?: Purity.UNKNOWN,
+        visibleEntries.mapNotNull { entry -> entry.wallpaperId?.let { id -> entry.wallpaper?.copy(purity = entry.purity) ?: Wallpaper(id, entry.purity,
             null, entry.download?.width ?: 0, entry.download?.height ?: 0) } }.distinctBy { it.id }
     }
     val viewerUris = remember(visibleEntries) {
@@ -845,15 +925,10 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
     }
     fun openEntry(entry: LibraryEntry) {
         if (entry.wallpaperId != null) {
-            val wallpaper = entry.wallpaper ?: Wallpaper(entry.wallpaperId, Purity.UNKNOWN, null, 0, 0)
+            val wallpaper = entry.wallpaper?.copy(purity = entry.purity) ?: Wallpaper(entry.wallpaperId, entry.purity, null, 0, 0)
             onOpen(wallpaper, viewerItems, viewerUris)
         } else {
-            entry.download?.let { image ->
-                runCatching {
-                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(image.uri, image.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(intent, "Open image"))
-                }
-            }
+            entry.download?.let(onOpenLocal)
         }
     }
     val visibleJobs = downloadJobs.filter { it.state != WorkInfo.State.SUCCEEDED && it.state != WorkInfo.State.CANCELLED }
@@ -866,6 +941,7 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
             IconButton(onClick = { haptics.click(); downloadsModel.refresh() }) { Icon(painterResource(R.drawable.ic_refresh), contentDescription = "Refresh library") }
         }
         (error ?: downloadError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        if (checkingRatings) Text("Checking Wallhaven ratings from filenames…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("Both", "Liked", "Downloaded").forEach { option ->
                 FilterChip(selected = libraryFilter == option, onClick = { haptics.selection(); libraryFilter = option }, label = { Text(option) })
@@ -900,6 +976,63 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
 }
 
 @Composable
+internal fun LocalDownloadedViewer(image: DownloadedImage, settings: AppSettings, filters: Filters, allowNsfw: Boolean,
+    onClose: () -> Unit, onReview: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
+            Box(Modifier.fillMaxSize()) {
+                ProtectedImageGate(purity = image.purity, allowed = filters.allows(image.purity) && (image.purity != Purity.NSFW || allowNsfw),
+                    options = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown), viewer = true) {
+                    AsyncImage(model = image.uri, contentDescription = image.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
+                Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = Color(0xD91B1C25)) { RatingWarningButton(image.purity, settings.motion != "Off" && ValueAnimator.areAnimatorsEnabled(), onReview) }
+                    Spacer(Modifier.width(6.dp))
+                    Surface(shape = CircleShape, color = Color(0xD91B1C25)) {
+                        IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close viewer", tint = Color.White) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun UnknownRatingDialog(name: String, wallpaperId: String?, unknown: Boolean, filenameLookup: Boolean, onSetWallhaven: ((Boolean) -> Unit) -> Unit,
+    onDismiss: () -> Unit, onMark: (Purity, (Boolean) -> Unit) -> Unit, onVerify: (() -> Unit)?) {
+    var checking by remember(name) { mutableStateOf(false) }
+    var lookupMessage by remember(name) { mutableStateOf<String?>(null) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Set a local rating") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, style = MaterialTheme.typography.titleSmall)
+                Text(if (unknown) "This image has no trusted rating. Choose a rating only if you know what it contains. Your choice is stored on this device."
+                    else "Choose a rating only if you know what this image contains. Your choice is stored on this device.", style = MaterialTheme.typography.bodyMedium)
+                if (wallpaperId != null) {
+                    OutlinedButton(enabled = !checking, onClick = {
+                        checking = true
+                        onSetWallhaven { success ->
+                            checking = false
+                            if (success) onDismiss() else lookupMessage = "Could not set the Wallhaven rating. Try again."
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (checking) "Checking…" else "Set Wallhaven Rating") }
+                    Text(if (filenameLookup) "Uses the wallpaper ID in the filename; it does not verify the file." else "Uses this wallpaper's Wallhaven ID.", style = MaterialTheme.typography.bodySmall)
+                }
+                lookupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                listOf(Purity.SFW, Purity.SKETCHY, Purity.NSFW).forEach { purity ->
+                    val colors = ratingColors(purity)
+                    Button(enabled = !checking, onClick = {
+                        checking = true
+                        onMark(purity) { success -> checking = false; if (success) onDismiss() else lookupMessage = "Could not save the rating. Try again." }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = colors.background, contentColor = colors.foreground)) { Text(purity.name) }
+                }
+                onVerify?.let { TextButton(onClick = it) { Text("Verify file") } }
+            }
+        }, confirmButton = { TextButton(onClick = onDismiss) { Text(if (unknown) "Leave unknown" else "Cancel") } })
+}
+
+@Composable
 private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
     navigationBottom: androidx.compose.ui.unit.Dp, onOpen: (LibraryEntry) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -918,7 +1051,7 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
     onClick: () -> Unit) {
     val haptics = rememberChromoraHaptics()
     val wallpaper = entry.wallpaper
-    val purity = wallpaper?.purity ?: Purity.UNKNOWN
+    val purity = entry.purity
     val allowed = filters.allows(purity) && (purity != Purity.NSFW || allowNsfw)
     val ratio = when {
         wallpaper != null -> wallpaperTileRatio(wallpaper.width, wallpaper.height)
@@ -926,7 +1059,7 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
         else -> 0.8f
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio).shadow(settings.elevation.dp, RoundedCornerShape(settings.corners.dp)).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             ProtectedImageGate(purity = purity, allowed = allowed, options = privacy, viewer = false, onOpen = { haptics.click(); onClick() }) {
                 val imageModel: Any? = entry.download?.uri ?: wallpaper?.thumbnail
                 if (imageModel != null) AsyncImage(model = imageModel, contentDescription = "${purity.name} wallpaper ${wallpaper?.id ?: entry.download?.name}",
@@ -947,9 +1080,6 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
                     Text(purity.name, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
-        }
-        if (entry.download != null && wallpaper?.purity == Purity.UNKNOWN) {
-            Text(entry.download.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1012,7 +1142,7 @@ private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: 
     var likeAnimationKey by remember(wallpaper.id) { mutableIntStateOf(0) }
     val canLike = onLike != null && wallpaper.purity != Purity.UNKNOWN && filters.allows(wallpaper.purity) &&
         (wallpaper.purity != Purity.NSFW || allowNsfw)
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio).shadow(settings.elevation.dp, RoundedCornerShape(settings.corners.dp)).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         ProtectedImageGate(purity = wallpaper.purity, allowed = filters.allows(wallpaper.purity) && (wallpaper.purity != Purity.NSFW || allowNsfw), options = privacy,
             viewer = false, onOpen = { haptics.click(); onClick() },
             onLongClick = if (canLike) ({ haptics.longPress(); onLike(wallpaper); likeAnimationKey++ }) else null) {

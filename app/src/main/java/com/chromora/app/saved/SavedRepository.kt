@@ -40,6 +40,7 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertIfAbsent(item: FavoriteEntity)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAll(items: List<FavoriteEntity>)
     @Query("DELETE FROM favorites WHERE id = :id") suspend fun delete(id: String)
+    @Query("UPDATE favorites SET purity = :purity WHERE id = :id") suspend fun setRating(id: String, purity: String)
     @Transaction suspend fun toggle(item: FavoriteEntity) { if (find(item.id) == null) insert(item) else delete(item.id) }
 }
 
@@ -103,6 +104,7 @@ class SavedRepository @Inject constructor(@ApplicationContext context: Context) 
     } }
     suspend fun toggle(item: Wallpaper) = db.favorites().toggle(FavoriteEntity(item.id, item.purity.name.lowercase(), item.thumbnail, item.width, item.height, System.currentTimeMillis()))
     suspend fun add(item: Wallpaper) = db.favorites().insertIfAbsent(FavoriteEntity(item.id, item.purity.name.lowercase(), item.thumbnail, item.width, item.height, System.currentTimeMillis()))
+    suspend fun setFavoriteRating(id: String, purity: Purity) { require(purity != Purity.UNKNOWN); db.favorites().setRating(id, purity.name.lowercase()) }
     suspend fun favoriteSnapshot(): List<Wallpaper> = favorites.first()
     suspend fun importFavorites(items: List<Wallpaper>) {
         db.favorites().insertAll(items.map { FavoriteEntity(it.id, it.purity.name.lowercase(), it.thumbnail, it.width, it.height, System.currentTimeMillis()) })
