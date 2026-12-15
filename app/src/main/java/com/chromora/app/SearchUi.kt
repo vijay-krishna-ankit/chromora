@@ -1,9 +1,16 @@
 package com.chromora.app
 
+import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,12 +30,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.luminance
@@ -38,7 +47,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import com.chromora.app.data.Filters
 import com.chromora.app.rememberChromoraHaptics
 import com.chromora.app.data.SearchMode
@@ -70,6 +84,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
     val state by model.state.collectAsStateWithLifecycle()
     val history by model.history.collectAsStateWithLifecycle()
     val historyError by model.historyError.collectAsStateWithLifecycle()
+    val settings by settingsModel.settings.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var showPresets by remember { mutableStateOf(false) }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -106,22 +121,29 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
         }
         HorizontalDivider()
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = lerp(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.primary, 0.08f), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Search", style = MaterialTheme.typography.titleMedium)
+                    Text("Search", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     OutlinedTextField(value = draft, onValueChange = { draft = it; model.saveDraft(mode, it); error = null },
                             placeholder = { Text(hint) }, singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(), isError = error != null,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }))
                     if (history.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Recent searches", style = MaterialTheme.typography.labelLarge)
-                            TextButton(onClick = { haptics.click(); confirmClear = true }) { Text("Clear") }
+                            TextButton(onClick = { haptics.click(); confirmClear = true }) { Text("Clear all") }
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             history.forEach { entry ->
                                 if (entry.mode == SearchMode.TEXT.name) {
-                                    AssistChip(onClick = { haptics.selection(); draft = entry.input; model.saveDraft(SearchMode.TEXT, draft); error = model.search(SearchMode.TEXT, draft, filters); if (error == null) onResults() },
-                                        label = { Text(entry.input, maxLines = 1) })
+                                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(entry.input, maxLines = 1, style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Search for ${entry.input}") { haptics.selection(); draft = entry.input; model.saveDraft(SearchMode.TEXT, draft); error = model.search(SearchMode.TEXT, draft, filters); if (error == null) onResults() }.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp))
+                                            IconButton(onClick = { haptics.click(); model.deleteHistory(entry.id) }, modifier = Modifier.size(40.dp)) {
+                                                Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove ${entry.input} from recent searches", modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -131,17 +153,17 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                 }
             }
             Column(Modifier.fillMaxWidth()) {
-                Text("Refine results", style = MaterialTheme.typography.titleLarge)
+                Text("Refine results", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Filters are combined with your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilterSections(filters, { filters = it; error = null; defaultMessage = null }, allowNsfw)
+            FilterSections(filters, { filters = it; error = null; defaultMessage = null }, allowNsfw, settings.motion != "Off")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              OutlinedButton(onClick = { resetAll() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+              ActionButton(onClick = { resetAll() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Reset")
               }
-              OutlinedButton(enabled = !savingDefaults, onClick = {
+              ActionButton(enabled = !savingDefaults, onClick = {
                 haptics.click()
                 val selected = if (allowNsfw) filters else filters.withoutNsfw()
                 val validation = selected.validate()
@@ -182,6 +204,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
 fun FilterDialog(initial: Filters, onDismiss: () -> Unit, allowNsfw: Boolean, settingsModel: SettingsViewModel,
     onApply: (Filters) -> String?, title: String = "Filters", actionLabel: String = "Apply filters", description: String = "Choose what appears in your wallpaper feed.") {
     val haptics = rememberChromoraHaptics()
+    val settings by settingsModel.settings.collectAsStateWithLifecycle()
     var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(if (allowNsfw) initial else initial.withoutNsfw()) }
     LaunchedEffect(allowNsfw) { if (!allowNsfw) filters = filters.withoutNsfw() }
     var error by remember { mutableStateOf<String?>(null) }
@@ -199,7 +222,7 @@ fun FilterDialog(initial: Filters, onDismiss: () -> Unit, allowNsfw: Boolean, se
                 }
                 HorizontalDivider()
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterSections(filters, { filters = it; error = null }, allowNsfw)
+                    FilterSections(filters, { filters = it; error = null }, allowNsfw, settings.motion != "Off")
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp)) }
                 }
                 HorizontalDivider()
@@ -248,7 +271,7 @@ private fun FilterPresetDialog(settingsModel: SettingsViewModel, filters: Filter
 }
 
 @Composable
-private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowNsfw: Boolean) {
+private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowNsfw: Boolean, animate: Boolean) {
     val haptics = rememberChromoraHaptics()
     val selectedCategories = buildList {
         if (filters.general) add("General")
@@ -271,7 +294,7 @@ private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowN
     val selectedShade = paletteFamilies.flatMap { it.shades }.firstOrNull { it.value == filters.color }
     var expanded by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterSectionCard("Categories", selectedCategories.joinToString().ifBlank { "Choose at least one" }, expanded == "Categories", { expanded = if (expanded == "Categories") "" else "Categories" }) {
+        FilterSectionCard("Categories", selectedCategories.joinToString().ifBlank { "Choose at least one" }, R.drawable.ic_layout, 0, expanded == "Categories", { expanded = if (expanded == "Categories") "" else "Categories" }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("General" to filters.general, "Anime" to filters.anime, "People" to filters.people).forEach { (label, selected) ->
                     FilterChip(selected = selected, onClick = {
@@ -281,7 +304,7 @@ private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowN
                 }
             }
         }
-        FilterSectionCard("Content rating", selectedRatings.joinToString().ifBlank { "Choose at least one" }, expanded == "Ratings", { expanded = if (expanded == "Ratings") "" else "Ratings" }) {
+        FilterSectionCard("Content rating", selectedRatings.joinToString().ifBlank { "Choose at least one" }, R.drawable.ic_privacy, 1, expanded == "Ratings", { expanded = if (expanded == "Ratings") "" else "Ratings" }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RatingFilterChip(Purity.SFW, filters.sfw, true) { onChange(filters.copy(sfw = !filters.sfw)) }
                 RatingFilterChip(Purity.SKETCHY, filters.sketchy, true) { onChange(filters.copy(sketchy = !filters.sketchy)) }
@@ -289,24 +312,34 @@ private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowN
             }
             Text(if (allowNsfw) "Ratings control what Wallhaven returns. Thumbnail blur is set in Settings." else "NSFW needs a verified Wallhaven API key. Sketchy access is controlled by Wallhaven.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FilterSectionCard("Sort", "$sortName · ${if (filters.order == "desc") "Descending" else "Ascending"}", expanded == "Sort", { expanded = if (expanded == "Sort") "" else "Sort" }) {
-            SortFilterControls(filters, onChange)
+        FilterSectionCard("Sort", "$sortName · ${if (filters.order == "desc") "Descending" else "Ascending"}", R.drawable.ic_latest, 2, expanded == "Sort", { expanded = if (expanded == "Sort") "" else "Sort" }) {
+            SortFilterControls(filters, onChange, animate)
         }
-        FilterSectionCard("Resolution & aspect ratio", listOf(sizeSummary, ratios.joinToString().ifBlank { "Any ratio" }).joinToString(" · "), expanded == "Size", { expanded = if (expanded == "Size") "" else "Size" }) {
+        FilterSectionCard("Resolution & aspect ratio", listOf(sizeSummary, ratios.joinToString().ifBlank { "Any ratio" }).joinToString(" · "), R.drawable.ic_wallpaper, 3, expanded == "Size", { expanded = if (expanded == "Size") "" else "Size" }) {
             ResolutionAndRatioFilters(filters = filters, onChange = onChange)
         }
-        FilterSectionCard("Color", selectedShade?.name ?: "Any color", expanded == "Color", { expanded = if (expanded == "Color") "" else "Color" }) {
-            ColorPalette(selectedColor = filters.color, onSelect = { onChange(filters.copy(color = it)) })
+        FilterSectionCard("Color", selectedShade?.name ?: "Any color", R.drawable.ic_palette, 4, expanded == "Color", { expanded = if (expanded == "Color") "" else "Color" }) {
+            ColorPalette(selectedColor = filters.color, animate = animate, onSelect = { onChange(filters.copy(color = it)) })
         }
     }
 }
 
 @Composable
-private fun FilterSectionCard(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun FilterSectionCard(title: String, summary: String, icon: Int, tone: Int, expanded: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val haptics = rememberChromoraHaptics()
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    val scheme = MaterialTheme.colorScheme
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(scheme.primary.toArgb(), it) }
+    val hue = (hsv[0] + tone * 72f) % 360f
+    val dark = scheme.surface.luminance() < 0.5f
+    val iconBackground = Color.hsv(hue, if (dark) 0.48f else 0.18f, if (dark) 0.27f else 0.95f)
+    val iconColor = Color.hsv(hue, if (dark) 0.25f else 0.7f, if (dark) 0.95f else 0.3f)
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = lerp(scheme.surfaceContainerLow, scheme.primary, 0.035f), modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.fillMaxWidth().semantics { role = Role.Button; stateDescription = if (expanded) "Expanded" else "Collapsed" }.clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse $title" else "Expand $title", onClick = { haptics.click(); onToggle() }).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(iconBackground), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -319,25 +352,20 @@ private fun FilterSectionCard(title: String, summary: String, expanded: Boolean,
 }
 
 @Composable
-private fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit) {
+internal fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit, animate: Boolean) {
     val haptics = rememberChromoraHaptics()
     val sortOptions = listOf("date_added" to "Latest", "relevance" to "Relevance", "random" to "Random", "views" to "Views", "favorites" to "Favorites", "toplist" to "Toplist")
-    var sortExpanded by remember { mutableStateOf(false) }
+    val currentIndex = sortOptions.indexOfFirst { it.first == filters.sorting }.coerceAtLeast(0)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            OutlinedButton(onClick = { haptics.click(); sortExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(sortOptions.firstOrNull { it.first == filters.sorting }?.second ?: "Latest", modifier = Modifier.weight(1f))
-                Text("⌄")
-            }
-            DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                sortOptions.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { haptics.selection(); onChange(filters.copy(sorting = value)); sortExpanded = false }) }
-            }
-        }
-        FilledTonalButton(onClick = { haptics.selection(); onChange(filters.copy(order = if (filters.order == "desc") "asc" else "desc")) },
-            modifier = Modifier.semantics { contentDescription = "Sort order: ${if (filters.order == "desc") "Descending" else "Ascending"}. Tap to change." }) {
-            Text(if (filters.order == "desc") "↓ Descending" else "↑ Ascending")
+        OptionDial(options = sortOptions.map { it.second }, selectedIndex = currentIndex, onSelect = { onChange(filters.copy(sorting = sortOptions[it].first)) },
+            animate = animate, description = "Sort by", tag = "sort_dial", modifier = Modifier.weight(1f))
+        FilledTonalIconButton(onClick = { haptics.selection(); onChange(filters.copy(order = if (filters.order == "desc") "asc" else "desc")) },
+            modifier = Modifier.size(48.dp)) {
+            Icon(painterResource(if (filters.order == "desc") R.drawable.ic_sort_descending else R.drawable.ic_sort_ascending),
+                contentDescription = "Sort order: ${if (filters.order == "desc") "Descending" else "Ascending"}. Tap to change.")
         }
     }
+    Text("Swipe or tap an option · ${currentIndex + 1} / ${sortOptions.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (filters.sorting == "toplist") {
         Text("Toplist period", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -346,6 +374,69 @@ private fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, animate: Boolean,
+    description: String, tag: String, modifier: Modifier = Modifier, familyColors: List<Color>? = null) {
+    val haptics = rememberChromoraHaptics()
+    val middle = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2) % options.size
+    val pager = rememberPagerState(initialPage = middle + selectedIndex, pageCount = { Int.MAX_VALUE })
+    val scope = rememberCoroutineScope()
+    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.distinctUntilChanged().drop(1).collect {
+            if (pager.isScrollInProgress) haptics.selection()
+        }
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { page ->
+            val index = page % options.size
+            if (index != latestSelectedIndex) latestOnSelect(index)
+        }
+    }
+    LaunchedEffect(selectedIndex) {
+        val pageIndex = pager.settledPage % options.size
+        if (pageIndex != selectedIndex) {
+            val delta = Math.floorMod(selectedIndex - pageIndex + options.size / 2, options.size) - options.size / 2
+            pager.scrollToPage(pager.settledPage + delta)
+        }
+    }
+    val familyColor = familyColors?.getOrNull(pager.currentPage % options.size)
+    val targetHighlight = familyColor?.let {
+        lerp(MaterialTheme.colorScheme.surface, it, if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.4f else 0.3f)
+    } ?: MaterialTheme.colorScheme.primaryContainer
+    val highlight by animateColorAsState(targetHighlight,
+        animationSpec = if (animate && ValueAnimator.areAnimatorsEnabled()) tween(250) else snap(), label = "Dial highlight")
+    val highlightedText = if (familyColor == null) MaterialTheme.colorScheme.onPrimaryContainer
+        else if (highlight.luminance() > 0.179f) Color(0xFF111111) else Color.White
+        Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth(1f / 3f).height(44.dp).clip(CircleShape).background(highlight))
+                val itemWidth = maxWidth / 3
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag(tag), pageSize = PageSize.Fixed(itemWidth),
+                    contentPadding = PaddingValues(horizontal = itemWidth), beyondViewportPageCount = 1) { page ->
+                    val index = page % options.size
+                    val selected = page == pager.currentPage
+                    val label = options[index]
+                    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).then(
+                        if (!selected) Modifier.clickable(role = Role.Button, onClickLabel = "Select $label") {
+                            scope.launch {
+                                if (animate && ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(page) else pager.scrollToPage(page)
+                            }
+                        } else Modifier
+                    ).semantics {
+                        if (selected) contentDescription = "$description $label, option ${index + 1} of ${options.size}. Swipe or tap an adjacent option to change."
+                    }, contentAlignment = Alignment.Center) {
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                            color = if (selected) highlightedText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 3.dp))
+                    }
+                }
+            }
+        }
 }
 
 @Composable
@@ -371,7 +462,7 @@ private val paletteFamilies = listOf(
 )
 
 @Composable
-private fun ColorPalette(selectedColor: String, onSelect: (String) -> Unit) {
+internal fun ColorPalette(selectedColor: String, animate: Boolean, onSelect: (String) -> Unit) {
     val haptics = rememberChromoraHaptics()
     val selectedShade = paletteFamilies.flatMap { it.shades }.firstOrNull { it.value == selectedColor }
     var familyName by remember { mutableStateOf(paletteFamilies.firstOrNull { family -> family.shades.any { it.value == selectedColor } }?.name ?: paletteFamilies.first().name) }
@@ -402,11 +493,10 @@ private fun ColorPalette(selectedColor: String, onSelect: (String) -> Unit) {
     if (wheelMode) {
         ColorWheel(selectedColor = selectedColor, onSelect = onSelect)
     } else {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        paletteFamilies.forEach { group ->
-            FilterChip(selected = group.name == familyName, onClick = { haptics.selection(); familyName = group.name }, label = { Text(group.name) })
-        }
-    }
+    OptionDial(options = paletteFamilies.map { it.name }, selectedIndex = paletteFamilies.indexOfFirst { it.name == familyName },
+        onSelect = { familyName = paletteFamilies[it].name }, animate = animate, description = "Color family", tag = "color_dial", modifier = Modifier.fillMaxWidth(),
+        familyColors = paletteFamilies.map { Color(android.graphics.Color.parseColor("#${it.shades[it.shades.size / 2].value}")) })
+    Text("Swipe or tap a color family", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         family.shades.forEach { shade ->
             val swatch = Color(android.graphics.Color.parseColor("#${shade.value}"))

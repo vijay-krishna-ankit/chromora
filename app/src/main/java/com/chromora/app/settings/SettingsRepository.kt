@@ -82,7 +82,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             corners = p[corners]?.takeIf { it in listOf(0, 8, 16, 24) } ?: 16,
             spacing = p[spacing]?.takeIf { it in listOf(4, 10, 16) } ?: 10,
             crop = p[crop] ?: true,
-            fontScale = p[fontScale]?.takeIf { it in listOf(90, 100, 110, 120) } ?: 100,
+            fontScale = p[fontScale]?.takeIf { it in fontScaleOptions } ?: 100,
             motion = p[motion]?.takeIf { it in listOf("Off", "Reduced", "Standard") } ?: "Standard",
             customHue = p[customHue]?.takeIf { it in 0..359 } ?: 260,
             customPoints = if (singleCustom) savedHues.take(1) else savedHues,
@@ -128,7 +128,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setCorners(v: Int) { require(v in listOf(0, 8, 16, 24)); store.edit { it[corners] = v } }
     suspend fun setSpacing(v: Int) { require(v in listOf(4, 10, 16)); store.edit { it[spacing] = v } }
     suspend fun setCrop(v: Boolean) { store.edit { it[crop] = v } }
-    suspend fun setFontScale(v: Int) { require(v in listOf(90, 100, 110, 120)); store.edit { it[fontScale] = v } }
+    suspend fun setFontScale(v: Int) { require(v in fontScaleOptions); store.edit { it[fontScale] = v } }
     suspend fun setMotion(v: String) { require(v in listOf("Off", "Reduced", "Standard")); store.edit { it[motion] = v } }
     suspend fun setCustomHue(v: Int) { require(v in 0..359); store.edit { it[customHue] = v } }
     suspend fun setCustomPoints(v: List<Int>) { require(v.size in 1..3 && v.all { it in 0..359 }); store.edit { p -> p[customPoints] = (if (p[palette] == "Custom" && p[appearance] == "AMOLED") v.take(1) else v).joinToString(",") } }
@@ -184,6 +184,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun deleteFilterPreset(name: String) { store.edit { prefs -> prefs[filterPresets] = gson.toJson(decodeFilterPresets(prefs[filterPresets], gson).filterNot { it.name == name }) } }
     suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(customPoints); it.remove(gradientPoints); it.remove(customThemeStyle); it.remove(surfaceTone); it.remove(elevation) } }
     companion object {
+        val fontScaleOptions = (90..120 step 5).toList()
         val appIconChoices = listOf(0, 1, 2, 3, 7, 8, 10)
         val preloadModes = listOf("Wi-Fi only", "Any network", "Off")
         val appearances = listOf("System", "Light", "Dark", "AMOLED")

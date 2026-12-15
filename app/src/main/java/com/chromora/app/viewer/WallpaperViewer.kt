@@ -284,7 +284,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                     val movement = event.calculatePan()
                                     if (multiTouch || fitHeight || zoom > 1.001f) {
                                         if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
-                                        val updatedZoom = if (pressed >= 2) (zoom * event.calculateZoom()).coerceIn(1f, 4f) else zoom
+                                        val maxZoom = viewerMaxZoom(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height, fitHeight)
+                                        val updatedZoom = if (pressed >= 2) (zoom * event.calculateZoom()).coerceIn(1f, maxZoom) else zoom
                                         zoom = updatedZoom
                                         val bounds = limitsFor(updatedZoom)
                                         panX = (panX + movement.x).coerceIn(-bounds.x, bounds.x)

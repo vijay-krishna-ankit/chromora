@@ -3,6 +3,25 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Expanded Git ignore rules for Kotlin and native build caches, generated packages, local environment files and signing certificates.
+- Made wallpaper composition guides adapt their contrast to the underlying preview.
+- Added 4×4 and 5×5 grids, diagonal cross, center circles, a golden spiral and 10% margin guides to wallpaper positioning.
+- Added matching colored category icons to Settings page titles.
+- Styled secondary action buttons across the app with theme-aware tonal colors and added icons to common settings actions.
+- Converted cache limit and wallpaper preloading choices to looping carousels.
+- Grouped Reset with themed import and export actions in Appearance.
+- Converted Feed layout settings, including thumbnail fit, to looping carousels.
+- Replaced text-size choices with a 90%–120% slider in 5% increments.
+- Replaced Appearance mode and color theme choices with looping dials and palette-colored theme highlights.
+- Added center-crossing haptic ticks to the sort and color-family dials, with smoothly changing family-colored highlights.
+- Made the sort dial follow continuous finger movement and settle on release.
+- Made the sort dial wrap continuously in both directions.
+- Updated the sort carousel with a fixed highlighted selection and moving neighboring options.
+- Replaced the sort dropdown with a swipeable, animated selector and accessible arrow buttons.
+- Gave each search filter category its own theme-derived icon color and replaced the sort-order text button with an icon.
+- Added theme-colored search surfaces and filter-section icons.
+- Added individual recent-search removal and renamed the history action to Clear all.
+- Raised the viewer's maximum zoom to 16× fit-to-height scale and matched it in regular mode.
 - Animate the viewer's rating warning only for unknown images; known ratings use a muted change-rating icon.
 - Added an AMOLED icon beside the custom theme mode controls; AMOLED uses a single color point and a black background.
 - Gave each Settings category a distinct icon color, with light and dark variants.

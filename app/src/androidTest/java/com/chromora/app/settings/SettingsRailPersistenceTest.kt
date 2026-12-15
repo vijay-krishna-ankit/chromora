@@ -20,6 +20,23 @@ import org.junit.Test
 import java.io.File
 
 class SettingsRailPersistenceTest {
+    @Test fun fivePercentTextSizePersists() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("text-size-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            repo.setFontScale(105)
+            assertEquals(105, repo.settings.first().fontScale)
+            job.cancelAndJoin()
+            val reopenedJob = SupervisorJob()
+            try {
+                val reopened = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(reopenedJob + Dispatchers.IO), produceFile = { file }))
+                assertEquals(105, reopened.settings.first().fontScale)
+            } finally { reopenedJob.cancelAndJoin() }
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
     @Test fun amoledCustomThemeAlwaysUsesOnePoint() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File.createTempFile("amoled-points-", ".preferences_pb", context.cacheDir)

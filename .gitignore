@@ -1,9 +1,32 @@
+# Local IDE and build caches
 .gradle/
-.idea/
-**/build/
-local.properties
-*.iml
 .gradle-user/
+.kotlin/
+.idea/
+*.iml
+**/build/
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Machine-specific configuration and secrets
+local.properties
+secrets.properties
+.env
+.env.*
+!.env.example
 *.jks
 *.keystore
-secrets.properties
+*.p12
+*.pfx
+
+# Generated packages and profiling data
+*.apk
+*.aab
+*.ap_
+*.hprof
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini

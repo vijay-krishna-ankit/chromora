@@ -4,6 +4,14 @@ import kotlin.math.min
 
 data class PanLimits(val x: Float, val y: Float)
 
+/** Match the maximum displayed image scale in both viewer fit modes. */
+fun viewerMaxZoom(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int, fitHeight: Boolean): Float {
+    if (fitHeight || viewWidth <= 0 || viewHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return 16f
+    val widthScale = viewWidth.toFloat() / imageWidth
+    val heightScale = viewHeight.toFloat() / imageHeight
+    return 16f * heightScale / min(widthScale, heightScale)
+}
+
 /** Returns the adjacent page only after a quarter of the viewport has been dragged. */
 fun swipeTarget(offset: Float, width: Int, index: Int, count: Int): Int? {
     if (width <= 0 || index !in 0 until count || kotlin.math.abs(offset) < width * 0.25f) return null

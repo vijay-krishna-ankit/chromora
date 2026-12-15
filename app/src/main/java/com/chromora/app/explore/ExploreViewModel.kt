@@ -55,6 +55,7 @@ class ExploreViewModel @Inject constructor(private val repository: WallhavenRepo
         viewModelScope.launch { try { library.recordHistory(mode.name, input) } catch (e: CancellationException) { throw e } catch (_: Exception) { mutableHistoryError.value = "Could not save search history." } }
         return null
     }
+    fun deleteHistory(id: String) { viewModelScope.launch { try { library.deleteHistory(id); mutableHistoryError.value = null } catch (e: CancellationException) { throw e } catch (_: Exception) { mutableHistoryError.value = "Could not remove recent search." } } }
     fun clearHistory() { viewModelScope.launch { try { library.clearHistory(); mutableHistoryError.value = null } catch (e: CancellationException) { throw e } catch (_: Exception) { mutableHistoryError.value = "Could not clear search history." } } }
     fun searchTag(tag: WallpaperTag) {
         val tagId = tag.id ?: return

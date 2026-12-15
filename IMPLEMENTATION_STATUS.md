@@ -2,6 +2,34 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Git ignore rules cover local Kotlin and native build caches, packages, environment files and signing certificates. Some Android Studio project files were already tracked before the ignore rule and remain tracked.
+
+- Wallpaper composition guides use local contrast blending over the preview. Device visual and performance checks remain pending.
+
+- Wallpaper positioning includes 4×4 and 5×5 grids, diagonal cross, center circles, a golden spiral and 10% margin guides alongside the existing options; guides remain preview-only. Visual checks remain pending.
+
+- Settings page headers reuse the overview's colored category icons, including the restored legacy Motion page's Feed layout icon. Device visual checks remain pending.
+
+- Secondary action buttons across Settings, Account, Search and the rating dialog use a shared theme-aware tonal style; common settings actions include icons. Visual checks across themes and screen sizes remain pending.
+
+- Cache limit and preloading settings use looping carousels; cache changes still require a restart. Device visual checks remain pending.
+
+- Appearance groups styled theme import, export and reset actions; Reset restores appearance and feed layout defaults. Device visual checks remain pending.
+
+- Feed layout choices use looping carousels for columns, corners, spacing, thumbnail fit and go-to-top animation. Physical visual and haptic checks remain pending.
+
+- Appearance text size uses a 90%–120% slider in 5% increments; theme backups accept the new values. Visual and physical gesture checks remain pending.
+
+- Appearance mode and color themes use looping dials; theme highlights follow the centered palette, and Custom still opens its editor. Visual and physical haptic checks remain pending.
+
+- Sort and color-family options use continuously draggable looping selectors, with center-crossing haptics, fixed highlights and tappable neighbors. Color-family highlights animate between family shades; physical haptic and visual checks remain pending.
+
+- Search and filter sections use distinct theme-derived icon colors, including in the filter dialog; the sort-order toggle uses an accessible icon. Visual checks across themes and devices remain pending.
+
+- Recent search entries can be removed individually; Clear all retains its confirmation. Device interaction checks remain pending.
+
+- Viewer zoom limits now reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
+
 - The viewer shows an animated warning for unknown ratings and a muted, still-accessible change-rating icon for known ratings. Device visual checks remain pending.
 
 - Settings category icons have distinct color treatments in light and dark themes; device visual checks remain pending.

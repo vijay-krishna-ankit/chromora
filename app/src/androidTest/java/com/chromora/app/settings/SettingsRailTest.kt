@@ -13,6 +13,16 @@ import org.junit.Test
 
 class SettingsCategoryOverviewTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @Test fun categoryHeaderKeepsTitleAndBackNavigation() {
+        var section by mutableStateOf(SettingsSection.ACCOUNT)
+        rule.setContent { MaterialTheme { SettingsPageHeader(section) { section = SettingsSection.OVERVIEW } } }
+        rule.onNodeWithText("Account").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back to Settings").performClick()
+        rule.onNodeWithText("Settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back to Settings").assertDoesNotExist()
+        rule.runOnIdle { section = SettingsSection.MOTION }
+        rule.onNodeWithText("Feed layout").assertIsDisplayed()
+    }
     @Test fun opensSelectedSettingsCategory() {
         val selectedSection = mutableStateOf<SettingsSection?>(null)
         rule.setContent {
