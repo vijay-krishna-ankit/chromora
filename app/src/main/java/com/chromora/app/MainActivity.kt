@@ -587,13 +587,13 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     val selectedTab = when { settingsOpen -> "Settings"; savedOpen -> "Library"; else -> "Home" }
     var pageWidthPx by remember { mutableStateOf(0f) }
     val searchKeyboardVisible = searchOpen && WindowInsets.ime.getBottom(density) > 0
-    fun navigateToTab(tab: String, widthPx: Float) {
+    fun navigateToTab(tab: String, widthPx: Float, swipeDirection: Int? = null) {
         val tabs = listOf("Home", "Library", "Settings")
         val current = tabs.indexOf(selectedTab)
         val target = tabs.indexOf(tab)
         if (target < 0 || target == current) return
         scrollScope.launch {
-            pageSlideOffset.snapTo(if (target > current) widthPx else -widthPx)
+            pageSlideOffset.snapTo(if ((swipeDirection ?: (target - current)) > 0) widthPx else -widthPx)
             switchPageFromSwipe(tab)
             pageSlideOffset.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
         }
@@ -641,8 +641,13 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             }
         }
         Column(Modifier.fillMaxSize()
-            .pointerInput(selectedTab, searchOpen) {
-                if (searchOpen) return@pointerInput
+            .pointerInput(selectedTab, searchOpen, state.queryActive, settingsSection) {
+                val swipeEnabled = !searchOpen && when (selectedTab) {
+                    "Home" -> !state.queryActive
+                    "Settings" -> settingsSection == SettingsSection.OVERVIEW
+                    else -> true
+                }
+                if (!swipeEnabled) return@pointerInput
                 var dragDistance = 0f
                 var startInsidePage = false
                 val edgeInset = 24.dp.toPx()
@@ -657,8 +662,9 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                         if (startInsidePage && kotlin.math.abs(dragDistance) >= threshold) {
                             val tabs = listOf("Home", "Library", "Settings")
                             val current = tabs.indexOf(selectedTab)
-                            val targetIndex = (current + if (dragDistance < 0f) 1 else -1).coerceIn(tabs.indices)
-                            if (targetIndex != current) navigateToTab(tabs[targetIndex], size.width.toFloat())
+                            val direction = if (dragDistance < 0f) 1 else -1
+                            val targetIndex = (current + direction + tabs.size) % tabs.size
+                            if (targetIndex != current) navigateToTab(tabs[targetIndex], size.width.toFloat(), direction)
                         }
                     },
                     onDragCancel = { dragDistance = 0f }

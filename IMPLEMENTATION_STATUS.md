@@ -2,6 +2,8 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Horizontal swipes navigate and wrap between Home, Library and the Settings overview, excluding search and settings category pages. Device gesture checks remain pending.
+
 - Git ignore rules cover local Kotlin and native build caches, packages, environment files and signing certificates. Some Android Studio project files were already tracked before the ignore rule and remain tracked.
 
 - Wallpaper composition guides use local contrast blending over the preview. Device visual and performance checks remain pending.

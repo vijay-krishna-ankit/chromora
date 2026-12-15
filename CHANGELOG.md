@@ -3,6 +3,7 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Main-page swipe navigation wraps between Home, Library and the Settings overview; search results and settings categories keep their own gestures.
 - Expanded Git ignore rules for Kotlin and native build caches, generated packages, local environment files and signing certificates.
 - Made wallpaper composition guides adapt their contrast to the underlying preview.
 - Added 4×4 and 5×5 grids, diagonal cross, center circles, a golden spiral and 10% margin guides to wallpaper positioning.

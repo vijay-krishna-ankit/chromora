@@ -6,6 +6,7 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 
 ## At a glance
 
+- **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
 - **Discover:** Browse the latest SFW wallpapers, search and filter by category, size, color, ratio and more, or open a shared Wallhaven link directly.
 - **Recent searches:** Reuse or remove individual searches, or clear the whole history. Search and filter sections use colors derived from your selected theme, with distinct category icons.
 - **Sort and color:** Drag through looping dials or tap a neighboring choice. Color families tint the dial highlight; choose a shade to apply it.
