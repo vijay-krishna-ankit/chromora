@@ -12,7 +12,7 @@ data class ThemeBackup(
     fun validate() {
         require(appearance in SettingsRepository.appearances && palette in SettingsRepository.palettes)
         require(columns in 2..5 && corners in listOf(0, 8, 16, 24) && spacing in listOf(4, 10, 16))
-        require(fontScale in listOf(90, 100, 110, 120) && motion in listOf("Off", "Reduced", "Standard"))
+        require(fontScale in SettingsRepository.fontScaleOptions && motion in listOf("Off", "Reduced", "Standard"))
         require(customPoints.size <= 3 && customPoints.all { it in 0..359 })
         require(gradientPoints.size <= 3 && gradientPoints.all { it.valid() })
         require(customThemeStyle.valid())

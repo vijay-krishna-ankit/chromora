@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ThemeBackupTest {
+    @Test fun `five percent text sizes round trip through theme files`() {
+        for (size in listOf(95, 105, 115)) {
+            val theme = ThemeBackup.fromSettings(AppSettings(fontScale = size))
+            assertEquals(theme, ThemeBackupCodec.decode(ThemeBackupCodec.encode(theme)))
+        }
+        try { ThemeBackup.fromSettings(AppSettings(fontScale = 97)).validate(); fail("Expected invalid text size") } catch (_: IllegalArgumentException) { }
+    }
     @Test fun `export round trips theme without credentials or filters`() {
         val theme = ThemeBackup.fromSettings(AppSettings(appearance = "AMOLED", palette = "Custom", customHue = 120, customPoints = listOf(120, 220, 10), gradientPoints = listOf(ThemePoint(120, 75, 60, 0, 100), ThemePoint(220, 30, 90, 80, 10)), customThemeStyle = CustomThemeStyle("Analogous", 60, "Denim", 40)))
         val json = ThemeBackupCodec.encode(theme)

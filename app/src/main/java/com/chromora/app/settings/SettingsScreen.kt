@@ -61,6 +61,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.chromora.app.FilterDialog
+import com.chromora.app.ActionButton
+import com.chromora.app.OptionDial
 import com.chromora.app.BuildConfig
 import com.chromora.app.R
 import com.chromora.app.RestartActivity
@@ -73,6 +75,7 @@ import com.chromora.app.account.AccountViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlin.math.roundToInt
 
 internal enum class SettingsSection(val title: String, val icon: Int) {
     OVERVIEW("Settings", R.drawable.ic_settings), ACCOUNT("Account", R.drawable.ic_account), PRIVACY("Content privacy", R.drawable.ic_privacy),
@@ -148,14 +151,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     Surface(Modifier.fillMaxSize(), color = if (settings.palette == "Custom" && settings.appearance != "AMOLED") Color.Transparent else MaterialTheme.colorScheme.surface) {
         Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (section != SettingsSection.OVERVIEW) {
-                    IconButton(onClick = { haptics.click(); onSectionSelected(SettingsSection.OVERVIEW) }) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to Settings")
-                    }
-                }
-                Text(if (section == SettingsSection.MOTION) SettingsSection.LAYOUT.title else section.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(horizontal = if (section == SettingsSection.OVERVIEW) 12.dp else 4.dp))
-            }
+            SettingsPageHeader(section) { haptics.click(); onSectionSelected(SettingsSection.OVERVIEW) }
             HorizontalDivider()
             val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val bottomSpace = 100.dp + navigationBottom
@@ -198,36 +194,30 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             PrivacySwitch("Blur unknown thumbnails", settings.blurUnknown, model::blurUnknown)
                             PrivacySwitch("Show purity badges on thumbnails", settings.showPurityBadges, model::purityBadges)
                             Text("Recent-app previews are protected when sensitive content is present.", style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick = model::resetPrivacy) { Text("Reset privacy controls") }
-                            OutlinedButton(onClick = { editFilters = true }) { Text("Edit Home default filters") }
+                            ActionButton(onClick = model::resetPrivacy, icon = R.drawable.ic_refresh) { Text("Reset privacy controls") }
+                            ActionButton(onClick = { editFilters = true }, icon = R.drawable.ic_filters) { Text("Edit Home default filters") }
                             Text("Defaults apply when you open the app.", style = MaterialTheme.typography.bodySmall)
                         }
                         SettingsSection.APPEARANCE -> {
-                            ChoiceGroup("Mode", SettingsRepository.appearances, settings.appearance, model::appearance)
-                            PaletteChoices(settings.palette, huePreview ?: settings.customHue, settings.gradientPoints) { name ->
-                                if (name == "Custom") showCustomTheme = true else model.palette(name)
+                            Text("Mode", style = MaterialTheme.typography.titleSmall)
+                            OptionDial(options = SettingsRepository.appearances, selectedIndex = SettingsRepository.appearances.indexOf(settings.appearance).coerceAtLeast(0),
+                                onSelect = { model.appearance(SettingsRepository.appearances[it]) }, animate = settings.motion != "Off",
+                                description = "Mode", tag = "appearance_mode_dial", modifier = Modifier.fillMaxWidth())
+                            key(showCustomTheme) {
+                                PaletteChoices(settings.palette, huePreview ?: settings.customHue, settings.gradientPoints, settings.motion != "Off") { name ->
+                                    if (name == "Custom") showCustomTheme = true else model.palette(name)
+                                }
                             }
                             if (settings.palette == "Custom") {
-                                OutlinedButton(onClick = { showCustomTheme = true }) { Text("Edit custom theme") }
+                                ActionButton(onClick = { showCustomTheme = true }, icon = R.drawable.ic_palette) { Text("Edit custom theme") }
                                 if (settings.appearance == "AMOLED") Text("AMOLED keeps the background black; switch mode to see the gradient.", style = MaterialTheme.typography.bodySmall)
                             }
-                            ChoiceGroup("Text size", listOf("90%", "100%", "110%", "120%"), "${settings.fontScale}%") { model.fontScale(it.removeSuffix("%").toInt()) }
-                            OutlinedButton(onClick = model::resetAppearance) { Text("Reset appearance and layout") }
-                            Text("Theme files include appearance and layout, never your API key or filters.", style = MaterialTheme.typography.bodySmall)
+                            TextSizeSlider(settings.fontScale, model::fontScale)
+                            Text("Theme files include appearance and layout, never your API key or filters. Reset restores appearance and feed layout defaults.", style = MaterialTheme.typography.bodySmall)
                             ThemeTransferActions(model)
                         }
                         SettingsSection.LAYOUT, SettingsSection.MOTION -> {
-                            ChoiceGroup("Phone columns", listOf("2", "3", "4", "5"), settings.columns.toString()) { model.columns(it.toInt()) }
-                            Text("Larger screens adapt to the available width.", style = MaterialTheme.typography.bodySmall)
-                            ChoiceGroup("Thumbnail corners", listOf("0", "8", "16", "24"), settings.corners.toString()) { model.corners(it.toInt()) }
-                            ChoiceGroup("Spacing", listOf("Compact", "Comfortable", "Roomy"), when (settings.spacing) { 4 -> "Compact"; 16 -> "Roomy"; else -> "Comfortable" }) { model.spacing(when (it) { "Compact" -> 4; "Roomy" -> 16; else -> 10 }) }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Text("Fill thumbnails"); Text("Crop images to fill their tiles", style = MaterialTheme.typography.bodySmall) }
-                                Switch(checked = settings.crop, onCheckedChange = { haptics.selection(); model.crop(it) })
-                            }
-                            HorizontalDivider()
-                            ChoiceGroup("Go-to-top animation", listOf("Off", "Standard"), if (settings.motion == "Off") "Off" else "Standard", model::motion)
-                            Text("System animation settings are respected.", style = MaterialTheme.typography.bodySmall)
+                            FeedLayoutControls(settings, model::columns, model::corners, model::spacing, model::crop, model::motion)
                         }
                         SettingsSection.STORAGE -> {
                             Text("Backup & restore", style = MaterialTheme.typography.titleSmall)
@@ -240,21 +230,21 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             } ?: "Pictures/Chromora"
                             Text(folderLabel, style = MaterialTheme.typography.bodyMedium)
                             Text("Choose where saved wallpapers are written. Android grants access only to the folder you select.", style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick = onChooseDownloadFolder) { Text("Choose download folder") }
+                            ActionButton(onClick = onChooseDownloadFolder, icon = R.drawable.ic_folder) { Text("Choose download folder") }
                             if (settings.downloadFolderUri != null) TextButton(onClick = onUseDefaultDownloadFolder) { Text("Use Pictures/Chromora") }
                             if (settings.downloadFolderUri == null) TextButton(onClick = onFindExistingDownloads) { Text("Find existing images") }
                             Text("Image cache", style = MaterialTheme.typography.titleSmall)
                             val usage = cacheUsage
                             val locale = LocalConfiguration.current.locales[0]
                             Text(if (usage == null) "Checking cache usage…" else "${String.format(locale, "%.1f", usage.first.toDouble() / CACHE_MEGABYTE)} MB of ${usage.second / CACHE_MEGABYTE} MB used", style = MaterialTheme.typography.bodyMedium)
-                            ChoiceGroup("Cache limit", cacheLimitOptions.map { "$it MB" }, "$cacheLimit MB") { model.cacheLimit(it.substringBefore(' ').toInt()) }
+                            SettingsDial("Cache limit", cacheLimitOptions.map { "$it MB" }, "$cacheLimit MB", settings.motion != "Off", "cache_limit_dial") { model.cacheLimit(it.substringBefore(' ').toInt()) }
                             if (usage != null && usage.second != cacheLimit * CACHE_MEGABYTE) {
                                 Text("Restart Chromora to apply the new limit. The current limit remains ${usage.second / CACHE_MEGABYTE} MB until then.", style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(onClick = model::requestCacheRestart) { Text("Restart Chromora") }
+                                ActionButton(onClick = model::requestCacheRestart, icon = R.drawable.ic_refresh) { Text("Restart Chromora") }
                             }
                             Text("Clear cached image previews and originals. Saved downloads and your API key stay on the device.", style = MaterialTheme.typography.bodyMedium)
-                            OutlinedButton(onClick = model::clearCache) { Text("Clear image cache") }
-                            ChoiceGroup("Preload nearby wallpapers", SettingsRepository.preloadModes, settings.preloadMode, model::preloadMode)
+                            ActionButton(onClick = model::clearCache, icon = R.drawable.ic_storage) { Text("Clear image cache") }
+                            SettingsDial("Preload nearby wallpapers", SettingsRepository.preloadModes, settings.preloadMode, settings.motion != "Off", "preload_dial", model::preloadMode)
                             Text("Preloading uses data to make swiping faster. Wi-Fi only is the default.", style = MaterialTheme.typography.bodySmall)
                         }
                         SettingsSection.EXPERIMENTAL -> {
@@ -310,8 +300,8 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                     }
                                 }
                             }
-                            OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc"))) } }) { Text("Open Wallhaven") }
-                            OutlinedButton(onClick = {
+                            ActionButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc"))) } }) { Text("Open Wallhaven") }
+                            ActionButton(onClick = {
                                 runCatching {
                                     val browser = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
                                         .setData(Uri.parse("https://github.com/vijay-krishna-ankit/chromora/issues"))
@@ -544,27 +534,85 @@ private fun IconPackUnlockedDialog(selectedIcon: Int, animate: Boolean, onDismis
 }
 
 @Composable
-private fun PaletteChoices(selected: String, customHue: Int, customPoints: List<ThemePoint>, onSelect: (String) -> Unit) {
+internal fun FeedLayoutControls(settings: AppSettings, onColumns: (Int) -> Unit, onCorners: (Int) -> Unit,
+    onSpacing: (Int) -> Unit, onCrop: (Boolean) -> Unit, onMotion: (String) -> Unit) {
+    val animate = settings.motion != "Off"
+    SettingsDial("Phone columns", listOf("2", "3", "4", "5"), settings.columns.toString(), animate, "layout_columns") { onColumns(it.toInt()) }
+    Text("Larger screens adapt to the available width.", style = MaterialTheme.typography.bodySmall)
+    SettingsDial("Thumbnail corners", listOf("0", "8", "16", "24"), settings.corners.toString(), animate, "layout_corners") { onCorners(it.toInt()) }
+    SettingsDial("Spacing", listOf("Compact", "Comfortable", "Roomy"), when (settings.spacing) { 4 -> "Compact"; 16 -> "Roomy"; else -> "Comfortable" }, animate, "layout_spacing") {
+        onSpacing(when (it) { "Compact" -> 4; "Roomy" -> 16; else -> 10 })
+    }
+    SettingsDial("Thumbnail fit", listOf("Fit", "Fill"), if (settings.crop) "Fill" else "Fit", animate, "layout_fit") { onCrop(it == "Fill") }
+    Text("Fill crops images to cover their tiles; Fit shows the whole image.", style = MaterialTheme.typography.bodySmall)
+    HorizontalDivider()
+    SettingsDial("Go-to-top animation", listOf("Off", "Standard"), if (settings.motion == "Off") "Off" else "Standard", animate, "layout_motion", onMotion)
+    Text("System animation settings are respected.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun SettingsDial(label: String, choices: List<String>, selected: String, animate: Boolean, tag: String, onSelect: (String) -> Unit) {
+    Text(label, style = MaterialTheme.typography.titleSmall)
+    OptionDial(choices, choices.indexOf(selected).coerceAtLeast(0), { onSelect(choices[it]) }, animate,
+        description = label, tag = tag, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+internal fun TextSizeSlider(value: Int, onSave: (Int) -> Unit) {
     val haptics = rememberChromoraHaptics()
+    var draft by rememberSaveable { mutableIntStateOf(value) }
+    LaunchedEffect(value) { draft = value }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Text size", style = MaterialTheme.typography.titleSmall)
+        Text("$draft%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(value = draft.toFloat(), onValueChange = {
+        val next = (90 + ((it - 90) / 5).roundToInt() * 5).coerceIn(90, 120)
+        if (next != draft) { draft = next; haptics.selection() }
+    }, onValueChangeFinished = { if (draft != value) onSave(draft) }, valueRange = 90f..120f, steps = 5,
+        modifier = Modifier.semantics { contentDescription = "Text size" })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("90%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("120%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun PaletteChoices(selected: String, customHue: Int, customPoints: List<ThemePoint>, animate: Boolean, onSelect: (String) -> Unit) {
     Text("Colors", style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SettingsRepository.palettes.forEach { name ->
-            val (first, second) = if (name == "Custom" && customPoints.isNotEmpty())
-                customPoints[0].color() to customPoints.getOrElse(1) { customPoints[0] }.color() else paletteSwatches(name, customHue)
-            FilterChip(selected = name == selected, onClick = { haptics.selection(); onSelect(name) }, label = { Text(name) }, leadingIcon = {
-                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
-                    Box(Modifier.size(15.dp).background(first, CircleShape))
-                    Box(Modifier.size(15.dp).background(second, CircleShape))
-                }
-            })
+    val palettes = SettingsRepository.palettes
+    val colors = palettes.map { name ->
+        if (name == "Custom" && customPoints.isNotEmpty()) customPoints[0].color() else paletteSwatches(name, customHue).first
+    }
+    OptionDial(options = palettes, selectedIndex = palettes.indexOf(selected).coerceAtLeast(0), onSelect = { onSelect(palettes[it]) },
+        animate = animate, description = "Colors", tag = "appearance_palette_dial", modifier = Modifier.fillMaxWidth(), familyColors = colors)
+}
+
+@Composable
+internal fun SettingsPageHeader(section: SettingsSection, onBack: () -> Unit) {
+    val displayedSection = if (section == SettingsSection.MOTION) SettingsSection.LAYOUT else section
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (section != SettingsSection.OVERVIEW) {
+            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to Settings") }
+            SettingsCategoryIcon(displayedSection, 36.dp, 19.dp)
+            Spacer(Modifier.width(10.dp))
         }
+        Text(displayedSection.title, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.weight(1f).padding(horizontal = if (section == SettingsSection.OVERVIEW) 12.dp else 0.dp))
+    }
+}
+
+@Composable
+private fun SettingsCategoryIcon(section: SettingsSection, size: androidx.compose.ui.unit.Dp, iconSize: androidx.compose.ui.unit.Dp) {
+    val (background, foreground) = settingsIconColors(section, MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+    Box(Modifier.size(size).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
+        Icon(painterResource(section.icon), contentDescription = null, tint = foreground, modifier = Modifier.size(iconSize))
     }
 }
 
 @Composable
 internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.compose.ui.unit.Dp, onSelect: (SettingsSection) -> Unit) {
     val haptics = rememberChromoraHaptics()
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val descriptions = mapOf(
         SettingsSection.ACCOUNT to "Connect or manage your Wallhaven account",
         SettingsSection.PRIVACY to "App lock, content ratings and thumbnail blur",
@@ -583,7 +631,6 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
         Spacer(Modifier.height(2.dp))
         // Retain the old enum value for restored screen state, without listing a separate category.
         SettingsSection.entries.filter { it != SettingsSection.OVERVIEW && it != SettingsSection.MOTION }.forEach { item ->
-            val (iconBackground, iconColor) = settingsIconColors(item, dark)
             Card(
                 onClick = { haptics.click(); onSelect(item) },
                 modifier = Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
@@ -591,9 +638,7 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(iconBackground), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(item.icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
-                    }
+                    SettingsCategoryIcon(item, 46.dp, 22.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(item.title, style = MaterialTheme.typography.titleSmall)
@@ -625,9 +670,23 @@ private fun settingsIconColors(section: SettingsSection, dark: Boolean): Pair<Co
 private fun ThemeTransferActions(model: SettingsViewModel) {
     val exportTheme = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(model::exportTheme) }
     val importTheme = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::importTheme) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { exportTheme.launch("chromora-theme.json") }) { Text("Export theme") }
-        OutlinedButton(onClick = { importTheme.launch(arrayOf("application/json")) }) { Text("Import theme") }
+    ThemeActionButtons(onExport = { exportTheme.launch("chromora-theme.json") }, onImport = { importTheme.launch(arrayOf("application/json")) }, onReset = model::resetAppearance)
+}
+
+@Composable
+internal fun ThemeActionButtons(onExport: () -> Unit, onImport: () -> Unit, onReset: () -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledTonalButton(onClick = { haptics.click(); onExport() }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer), contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(painterResource(R.drawable.ic_export_theme), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Export theme")
+        }
+        FilledTonalButton(onClick = { haptics.click(); onImport() }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer), contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(painterResource(R.drawable.ic_import_theme), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import theme")
+        }
+        FilledTonalButton(onClick = { haptics.click(); onReset() }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer), contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Reset")
+        }
     }
 }
 
@@ -636,8 +695,8 @@ private fun UserDataTransferActions(model: SettingsViewModel) {
     val exportData = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(model::exportUserData) }
     val importData = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::importUserData) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { exportData.launch("chromora-backup.json") }) { Text("Export Likes & filters") }
-        OutlinedButton(onClick = { importData.launch(arrayOf("application/json", "text/json", "text/plain")) }) { Text("Restore backup") }
+        ActionButton(onClick = { exportData.launch("chromora-backup.json") }, icon = R.drawable.ic_export_theme) { Text("Export Likes & filters") }
+        ActionButton(onClick = { importData.launch(arrayOf("application/json", "text/json", "text/plain")) }, icon = R.drawable.ic_import_theme) { Text("Restore backup") }
     }
 }
 

@@ -50,6 +50,7 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertHistory(item: SearchHistoryEntity)
     @Query("DELETE FROM search_history WHERE id NOT IN (SELECT id FROM search_history ORDER BY createdAt DESC LIMIT 30)") suspend fun trimHistory()
     @Transaction suspend fun recordHistory(item: SearchHistoryEntity) { insertHistory(item); trimHistory() }
+    @Query("DELETE FROM search_history WHERE id = :id") suspend fun deleteHistory(id: String)
     @Query("DELETE FROM search_history") suspend fun clearHistory()
     @Query("SELECT * FROM cached_home WHERE filterKey=:key ORDER BY position ASC") suspend fun cachedHome(key: String): List<CachedHomeEntity>
     @Query("DELETE FROM cached_home") suspend fun clearCachedHome()
@@ -114,6 +115,7 @@ class SavedRepository @Inject constructor(@ApplicationContext context: Context) 
         val value = input.trim()
         if (value.isNotBlank() && value.length <= 256) historyLock.withLock { db.library().recordHistory(SearchHistoryEntity("$mode:${value.lowercase()}", mode, value, System.currentTimeMillis())) }
     }
+    suspend fun deleteHistory(id: String) = historyLock.withLock { db.library().deleteHistory(id) }
     suspend fun clearHistory() = historyLock.withLock { db.library().clearHistory() }
     suspend fun cacheHome(key: String, items: List<Wallpaper>, replace: Boolean = true) = homeCacheLock.withLock {
         val safeItems = items.filter { it.purity == Purity.SFW }

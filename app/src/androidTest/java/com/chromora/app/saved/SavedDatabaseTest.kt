@@ -42,6 +42,10 @@ class SavedDatabaseTest {
             val dao = db.library()
             repeat(35) { dao.recordHistory(SearchHistoryEntity("TEXT:$it", "TEXT", "search $it", it.toLong())) }
             assertEquals(30, dao.history().first().size)
+            dao.deleteHistory("TEXT:20")
+            assertEquals(29, dao.history().first().size)
+            assertTrue(dao.history().first().none { it.id == "TEXT:20" })
+            assertTrue(dao.history().first().any { it.id == "TEXT:21" })
             dao.clearHistory()
             assertTrue(dao.history().first().isEmpty())
             val fixture = FavoriteEntity("abc123", "sfw", null, 1, 1, 42)

@@ -1010,7 +1010,7 @@ internal fun UnknownRatingDialog(name: String, wallpaperId: String?, unknown: Bo
                 Text(if (unknown) "This image has no trusted rating. Choose a rating only if you know what it contains. Your choice is stored on this device."
                     else "Choose a rating only if you know what this image contains. Your choice is stored on this device.", style = MaterialTheme.typography.bodyMedium)
                 if (wallpaperId != null) {
-                    OutlinedButton(enabled = !checking, onClick = {
+                    ActionButton(enabled = !checking, onClick = {
                         checking = true
                         onSetWallhaven { success ->
                             checking = false

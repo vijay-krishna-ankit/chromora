@@ -5,6 +5,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ViewerGeometryTest {
+    @Test fun `both fit modes reach the same maximum image scale`() {
+        for ((width, height) in listOf(2000 to 1000, 1000 to 2000, 500 to 2000)) {
+            val regular = viewerMaxZoom(300, 600, width, height, false)
+            val fitHeight = viewerMaxZoom(300, 600, width, height, true)
+            assertEquals(panLimits(300, 600, width, height, true, fitHeight).x, panLimits(300, 600, width, height, false, regular).x, 0.001f)
+            assertEquals(panLimits(300, 600, width, height, true, fitHeight).y, panLimits(300, 600, width, height, false, regular).y, 0.001f)
+        }
+        assertEquals(16f, viewerMaxZoom(300, 600, 2000, 1000, true), 0f)
+        assertEquals(64f, viewerMaxZoom(300, 600, 2000, 1000, false), 0f)
+        assertEquals(16f, viewerMaxZoom(0, 600, 2000, 1000, false), 0f)
+    }
     @Test fun `share link uses only a valid wallpaper id`() {
         assertEquals("https://wallhaven.cc/w/abc123", wallpaperShareLink("abc123"))
         assertNull(wallpaperShareLink("../foo"))

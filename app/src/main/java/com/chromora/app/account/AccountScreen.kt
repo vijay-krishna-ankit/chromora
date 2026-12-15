@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import com.chromora.app.R
+import com.chromora.app.ActionButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -79,20 +80,20 @@ fun AccountSection(model: AccountViewModel) {
                         })
                     if (state.connected) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(enabled = !state.busy, onClick = model::recheck) { Text("Recheck key") }
-                            OutlinedButton(enabled = !state.busy, onClick = { model.remove(); key = ""; showKey = false }) { Text("Remove key") }
+                            ActionButton(enabled = !state.busy, onClick = model::recheck) { Text("Recheck key") }
+                            ActionButton(enabled = !state.busy, onClick = { model.remove(); key = ""; showKey = false }) { Text("Remove key") }
                         }
                     } else {
                         Button(enabled = !state.busy && key.isNotBlank(), onClick = { model.verify(key) }) { Text(if (state.busy) "Verifying…" else "Verify and save") }
                         if (state.stored || state.message?.startsWith("Could not read") == true) {
-                            OutlinedButton(enabled = !state.busy, onClick = { model.remove(); key = ""; showKey = false }) { Text("Remove key") }
+                            ActionButton(enabled = !state.busy, onClick = { model.remove(); key = ""; showKey = false }) { Text("Remove key") }
                         }
                     }
                     state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (state.verificationError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
                     HorizontalDivider()
                     Text("How to get your key", style = MaterialTheme.typography.titleSmall)
                     Text("1. Open Wallhaven account settings and sign in.\n2. Find and copy your API key.\n3. Return here, paste it, then verify and save.")
-                    OutlinedButton(onClick = {
+                    ActionButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc/settings/account"))) }
                         catch (_: Exception) { model.message("No browser is available to open Wallhaven settings.") }
                     }) { Text("Open Wallhaven settings") }
