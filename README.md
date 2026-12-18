@@ -7,12 +7,31 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 ## At a glance
 
 - **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
+- **Floating dock:** Use the icon-only main navigation dock to switch pages; the floppy-disk icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
+- **Library orb:** Tap to choose All, Liked or Downloaded, or to refresh downloads. The current view appears beneath the Library title.
+- **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
+- **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
+- **Image rating:** Use the shield in the viewer to review the local content rating; unknown ratings show a warning.
+- **Local image viewer:** Images without a Wallhaven ID use the same info control and options menu, with Set and Share available where permitted.
+- **Dock position:** Choose a leading or trailing context orb in Settings → Feed layout; the position follows the language direction.
+- **Compact navigation:** The circular selection and dock adapt as the context orb merges away on pages without an action.
+- **Accessible dock:** Main destinations and the context orb have 48 dp touch targets, and the orb position follows the layout direction.
+- **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders; the defaults preserve the clear glass look. Refraction requires Android 13 or later.
+- **Glass icons:** On supported devices, inactive dock and radial icons adapt to the brightness behind them; other devices use the theme's icon color.
+- **Context actions:** Radial actions emerge from the orb and match the dock's Glass or Solid style and effects. Tap the close orb, tap outside, or use Back to dismiss; reduced motion uses an immediate transition.
+- **Search selection:** The dock highlights the context orb while Search & filters or text search results are open; filter-only results select Home.
+- **Refine a search:** Reopen Search & filters from results to keep the search text while adjusting filters, or use the field's clear button. Returning to Home ends the search.
 - **Discover:** Browse the latest SFW wallpapers, search and filter by category, size, color, ratio and more, or open a shared Wallhaven link directly.
-- **Recent searches:** Reuse or remove individual searches, or clear the whole history. Search and filter sections use colors derived from your selected theme, with distinct category icons.
+- **Recent searches:** Tap a recent search to put it in the search field and adjust filters before searching; remove individual searches or clear the whole history. Search and filter sections use colors derived from your selected theme, with distinct category icons.
 - **Sort and color:** Drag through looping dials or tap a neighboring choice. Color families tint the dial highlight; choose a shade to apply it.
 - **Set Home defaults:** Use Set as Default below the search filters to save the selected filters for future Home browsing; search text is not included.
 - **Make it yours:** Explore themes, colors, layout and motion settings. Preview and position an image before applying it to your Home screen, Lock screen, or both.
 - **Appearance dials:** Swipe through display modes and color themes; the theme dial previews each palette in its highlight.
+- **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; carousels give the selected option extra space.
+- **Settings groups:** Account, privacy, appearance, storage, experimental and About pages group related controls into clearly labeled sections.
+- **Settings feedback:** The overview summarizes key choices, Glass sliders preview as you drag, and cache usage is shown against the active limit.
+- **About:** The Links & support card includes Chromora's dancing cat.
+- **Feed layout:** Preview the grid and choose columns, corner rounding, spacing and fit directly; motion and dock position have their own groups.
 - **Theme actions:** Export, import or reset appearance and feed layout settings together in Appearance.
 - **Text size:** Adjust app text from 90% to 120% in 5% steps in Appearance.
 - **Custom colors:** Choose one, two or three points on a segmented harmony ring; the popup itself responds as you edit. Wheel artwork and background textures are cached to keep dragging responsive. Light, dark and AMOLED modes are available in the editor. AMOLED uses a black background and a single color point.

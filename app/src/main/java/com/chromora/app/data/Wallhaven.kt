@@ -38,11 +38,11 @@ data class Wallpaper(val id: String, val purity: Purity, val thumbnail: String?,
 data class WallpaperPage(val items: List<Wallpaper>, val currentPage: Int, val lastPage: Int, val seed: String? = null)
 data class SearchResponse(val data: List<WallpaperDto>? = null, val meta: MetaDto? = null)
 data class DetailResponse(val data: WallpaperDto? = null)
-data class WallpaperDetail(val wallpaper: Wallpaper, val originalUrl: String?, val mime: String?, val source: String?, val views: Int?, val favorites: Int?, val tags: List<WallpaperTag>)
+data class WallpaperDetail(val wallpaper: Wallpaper, val originalUrl: String?, val mime: String?, val source: String?, val views: Int?, val favorites: Int?, val tags: List<WallpaperTag>, val fileSize: Long? = null)
 data class WallpaperTag(val id: Long?, val name: String, val purity: Purity)
 data class TagDto(val id: Long? = null, val name: String? = null, val purity: String? = null)
 data class WallpaperDto(val id: String? = null, val purity: String? = null, val thumbs: ThumbsDto? = null,
-    @SerializedName("dimension_x") val width: Int? = null, @SerializedName("dimension_y") val height: Int? = null, val path: String? = null, @SerializedName("file_type") val fileType: String? = null, val source: String? = null, val views: Int? = null, val favorites: Int? = null, val tags: List<TagDto>? = null)
+    @SerializedName("dimension_x") val width: Int? = null, @SerializedName("dimension_y") val height: Int? = null, val path: String? = null, @SerializedName("file_type") val fileType: String? = null, val source: String? = null, val views: Int? = null, val favorites: Int? = null, val tags: List<TagDto>? = null, @SerializedName("file_size") val fileSize: Long? = null)
 data class ThumbsDto(val large: String? = null, val small: String? = null, val original: String? = null)
 data class MetaDto(@SerializedName("current_page") val currentPage: Int? = null, @SerializedName("last_page") val lastPage: Int? = null, val seed: String? = null)
 interface WallhavenApi {
@@ -75,7 +75,7 @@ suspend fun fetchDetail(api: WallhavenApi, id: String): WallpaperDetail {
     val item = dto.toWallpaper() ?: throw IllegalStateException("Missing wallpaper ID")
     require(item.id.equals(id, ignoreCase = true)) { "Unexpected wallpaper ID" }
     return WallpaperDetail(item, dto.path, dto.fileType, dto.source,
-        dto.views, dto.favorites, dto.tags.orEmpty().mapNotNull { tag -> tag.name?.takeIf { it.isNotBlank() }?.let { WallpaperTag(tag.id?.takeIf { it > 0 }, it, Purity.fromApi(tag.purity)) } })
+        dto.views, dto.favorites, dto.tags.orEmpty().mapNotNull { tag -> tag.name?.takeIf { it.isNotBlank() }?.let { WallpaperTag(tag.id?.takeIf { it > 0 }, it, Purity.fromApi(tag.purity)) } }, dto.fileSize?.takeIf { it > 0 })
 }
 private fun WallpaperDto.toWallpaper(): Wallpaper? {
     val id = id?.takeIf { it.isNotBlank() } ?: return null

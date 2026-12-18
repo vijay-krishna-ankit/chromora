@@ -52,6 +52,13 @@ import androidx.compose.ui.res.painterResource
 import com.chromora.app.R
 import com.chromora.app.rememberChromoraHaptics
 import com.chromora.app.ChromoraLoadingBar
+import com.chromora.app.BottomPill
+import com.chromora.app.DockOrb
+import com.chromora.app.DockOrbAction
+import com.chromora.app.rememberDockBackdrop
+import com.chromora.app.dockBackdropSource
+import com.chromora.app.DockBackdrop
+import com.chromora.app.LiquidDockBackdrop
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -80,7 +87,6 @@ import com.chromora.app.data.Purity
 import com.chromora.app.data.WallpaperTag
 import com.chromora.app.data.Wallpaper
 import com.chromora.app.data.WallpaperDetail
-import com.chromora.app.saved.LocalCollectionEntity
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -113,17 +119,27 @@ internal fun ViewerCachedThumbnail(wallpaper: Wallpaper, contentScale: ContentSc
 
 @Composable
 fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, allowNsfw: Boolean,
-    isFavorite: Boolean, onToggleFavorite: (Wallpaper) -> Unit, favoriteError: String?, collections: List<LocalCollectionEntity>,
-    onAddToCollection: (String, Wallpaper) -> Unit, onSelect: (String) -> Unit, onClose: () -> Unit, onTagSearch: (WallpaperTag) -> Unit,
+    isFavorite: Boolean, onToggleFavorite: (Wallpaper) -> Unit, favoriteError: String?,
+    onSelect: (String) -> Unit, onClose: () -> Unit, onTagSearch: (WallpaperTag) -> Unit,
     savedItemUri: android.net.Uri? = null, savedItemUris: Map<String, android.net.Uri> = emptyMap(),
     localRatingOverrides: Map<String, Purity> = emptyMap(),
     onReviewRating: (() -> Unit)? = null,
     setWindowProtection: (Boolean) -> Unit,
+    selectedTab: String = "Home", onNavigate: ((String) -> Unit)? = null,
     model: ViewerViewModel = viewModel()) {
     val modelState by model.state.collectAsStateWithLifecycle()
     val state = modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
+    val dockBackdrop = rememberDockBackdrop(settings.dockGlassStyle != "Solid")
     val haptics = rememberChromoraHaptics()
     val context = LocalContext.current
+    val share: () -> Unit = {
+        wallpaperShareLink(id)?.let { link ->
+            try {
+                val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                context.startActivity(Intent.createChooser(intent, "Share wallpaper link"))
+            } catch (_: Exception) { model.message("No app is available to share this link.") }
+        }
+    }
     // Keep the current and previous decoded images across the page handoff. Coil's
     // memory cache can evict large originals before a newly composed request runs.
     val displayedImages = remember { LruCache<ViewerImageKey, Painter>(2) }
@@ -139,7 +155,6 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     }
     val index = items.indexOfFirst { it.id == id }
     LaunchedEffect(id, items, allowNsfw, settings.preloadMode) { model.watchPreloads(items, id, allowNsfw, settings.preloadMode) }
-    var chooseCollection by remember(id) { mutableStateOf(false) }
     var applyUri by remember(id) { mutableStateOf<android.net.Uri?>(null) }
     var preparingApply by remember(id) { mutableStateOf(false) }
     val applyScope = rememberCoroutineScope()
@@ -148,7 +163,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
         onDispose { if (temporaryUri != null) model.releaseApply(temporaryUri) }
     }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
-    var detailsExpanded by rememberSaveable { mutableStateOf(false) }
+    var detailsExpanded by rememberSaveable(id) { mutableStateOf(false) }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
     // Explicit purity filters shape lists only. Opening a wallpaper grants an intentional viewer view.
     val imageVisible = detail != null && displayPurity != Purity.UNKNOWN && (displayPurity != Purity.NSFW || allowNsfw)
@@ -184,6 +199,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
         panY = panY.coerceIn(-limits.y, limits.y)
     }
     BackHandler(onBack = onClose)
+    BackHandler(enabled = detailsExpanded && controlsVisible) { detailsExpanded = false }
     val neighbor = items.getOrNull(index + dragDirection).takeIf { dragDirection != 0 }
     val neighborDetail = neighbor?.let { model.cachedDetail(it.id) }
     val sensitiveNeighbor = neighbor != null && (neighbor.purity != Purity.SFW || (neighborDetail != null && neighborDetail.wallpaper.purity != Purity.SFW))
@@ -193,26 +209,6 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(2f),
                     enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(50), color = Color(0xD91B1C25), contentColor = Color.White) {
-                    Row(Modifier.padding(horizontal = 2.dp)) {
-                    IconButton(enabled = detail != null, onClick = { haptics.click(); chooseCollection = true }) {
-                        Icon(painterResource(R.drawable.ic_add_collection), contentDescription = "Add to local collection", tint = if (imageVisible) Color.White else Color.Gray)
-                    }
-                    IconButton(enabled = detail != null, onClick = { haptics.selection(); detail?.wallpaper?.let(onToggleFavorite) }) {
-                        Icon(painterResource(if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border),
-                            contentDescription = if (isFavorite) "Remove from local favorites" else "Add to local favorites", tint = if (!imageVisible) Color.Gray else if (isFavorite) Color(0xFFFF8090) else Color.White)
-                    }
-                    IconButton(enabled = imageVisible && wallpaperShareLink(id) != null, onClick = {
-                        haptics.click()
-                        try {
-                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, wallpaperShareLink(id))
-                            context.startActivity(Intent.createChooser(intent, "Share wallpaper link"))
-                        } catch (_: Exception) { model.message("No app is available to share this link.") }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_share), contentDescription = "Share wallpaper link", tint = if (imageVisible && wallpaperShareLink(id) != null) Color.White else Color.Gray)
-                    }
-                    }
-                    }
                     Spacer(Modifier.weight(1f))
                     if (onReviewRating != null) {
                         Surface(shape = CircleShape, color = Color(0xD91B1C25), contentColor = Color.White) {
@@ -225,7 +221,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     }
                 }
                 }
-                Box(Modifier.fillMaxSize().onSizeChanged { viewerWidth = it.width }.clipToBounds()) {
+                Box(Modifier.fillMaxSize().dockBackdropSource(dockBackdrop).onSizeChanged { viewerWidth = it.width }.clipToBounds()) {
                 if (neighbor != null) {
                     val neighborPurity = if (savedItemUris[neighbor.id] != null) neighbor.purity else localRatingOverrides[neighbor.id] ?: neighborDetail?.wallpaper?.purity ?: neighbor.purity
                     val neighborUrl = trustedOriginalUrl(neighborDetail?.originalUrl)
@@ -360,41 +356,61 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 if (detail != null && imageVisible) {
                     val safe = MediaPolicy.mayDownload(displayPurity, true, allowNsfw) && MediaPolicy.mayDownload(detail.wallpaper.purity, true, allowNsfw)
                     val originalAvailable = savedUri != null || trustedOriginalUrl(detail.originalUrl) != null
-                    AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
-                        enter = if (animateViewer) fadeIn() + slideInVertically { it / 3 } else EnterTransition.None,
-                        exit = if (animateViewer) fadeOut() + slideOutVertically { it / 3 } else ExitTransition.None) {
+                    val download: () -> Unit = {
+                        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else model.download(allowed = true, authenticated = allowNsfw)
+                    }
+                    val apply: () -> Unit = {
+                        val saved = savedUri
+                        if (saved != null) applyUri = saved
+                        else if (!preparingApply) {
+                            preparingApply = true
+                            applyScope.launch {
+                                try { applyUri = model.prepareApply(detail, true, allowNsfw) }
+                                catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { model.message("Could not prepare this wallpaper. Check your connection and try again.") }
+                                finally { preparingApply = false }
+                            }
+                        }
+                    }
+                    val canDownload = safe && originalAvailable && savedUri == null && !state.downloading
+                    val canApply = safe && originalAvailable && !state.downloading && !preparingApply
+                    if (controlsVisible && detailsExpanded) Box(Modifier.fillMaxSize().zIndex(1f)
+                        .clickable(interactionSource = null, indication = null) { detailsExpanded = false })
+                    AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopStart)
+                        .statusBarsPadding().padding(start = 16.dp, top = 8.dp).zIndex(2f),
+                        enter = if (animateViewer) fadeIn() else EnterTransition.None,
+                        exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                         ViewerDetailsPanel(detail = detail.copy(wallpaper = detail.wallpaper.copy(purity = displayPurity)), state = state, expanded = detailsExpanded,
-                            onExpandedChange = { detailsExpanded = it }, fitHeight = fitHeight,
-                            onFit = { fitHeight = !fitHeight; zoom = 1f; panX = 0f; panY = 0f },
-                            safe = safe, originalAvailable = originalAvailable, downloaded = savedItemUri != null, favoriteError = favoriteError, animate = animateViewer, preparingApply = preparingApply,
-                            onDownload = {
-                                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else model.download(allowed = true, authenticated = allowNsfw)
-                            }, onApply = {
-                                val saved = savedUri
-                                if (saved != null) applyUri = saved
-                                else if (!preparingApply) {
-                                    preparingApply = true
-                                    applyScope.launch {
-                                        try { applyUri = model.prepareApply(detail, true, allowNsfw) }
-                                        catch (e: CancellationException) { throw e }
-                                        catch (_: Exception) { model.message("Could not prepare this wallpaper. Check your connection and try again.") }
-                                        finally { preparingApply = false }
-                                    }
-                                }
-                            }, onTagSearch = onTagSearch, onRetry = model::retry)
+                            onExpandedChange = { detailsExpanded = it },
+                            safe = safe, originalAvailable = originalAvailable, downloaded = savedItemUri != null, favoriteError = favoriteError, animate = animateViewer, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction, backdrop = dockBackdrop,
+                            onTagSearch = onTagSearch, onRetry = model::retry)
+                    }
+                    if (onNavigate != null) AnimatedVisibility(visible = controlsVisible,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
+                        enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
+                        BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
+                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction,
+                            orb = DockOrb("Wallpaper options", R.drawable.ic_filters, {}, listOf(
+                                DockOrbAction(if (isFavorite) "Remove from local favorites" else "Add to local favorites", if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border) { onToggleFavorite(detail.wallpaper) },
+                                DockOrbAction(if (savedUri != null) "Wallpaper downloaded" else "Download wallpaper", R.drawable.ic_download, enabled = canDownload, onClick = download),
+                                DockOrbAction("Set wallpaper", R.drawable.ic_wallpaper, enabled = canApply, onClick = apply),
+                                DockOrbAction("Share wallpaper link", R.drawable.ic_share, enabled = wallpaperShareLink(id) != null, onClick = share)),
+                                opensMenuOnTap = true, longPressLabel = if (canDownload) "Download wallpaper" else "Download unavailable",
+                                onLongPress = { if (canDownload) download() }))
+                    }
+                }
+                if (onNavigate != null && (detail == null || !imageVisible)) {
+                    AnimatedVisibility(visible = controlsVisible,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
+                        enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
+                        BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
+                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction)
                     }
                 }
             }
     }
-    if (chooseCollection) AlertDialog(onDismissRequest = { chooseCollection = false }, title = { Text("Add to local collection") },
-        text = {
-            if (collections.isEmpty()) Text("Create a collection in Liked first.")
-            else Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                collections.forEach { collection -> TextButton(onClick = { haptics.selection(); detail?.wallpaper?.let { onAddToCollection(collection.id, it) }; chooseCollection = false }, modifier = Modifier.fillMaxWidth()) { Text(collection.name) } }
-            }
-        }, confirmButton = { TextButton(onClick = { chooseCollection = false }) { Text("Close") } })
     val selectedApplyUri = applyUri
     if (selectedApplyUri != null && detail != null && imageVisible) WallpaperApplyDialog(uri = selectedApplyUri,
         sensitive = displayPurity != Purity.SFW, onClose = { applyUri = null }, onApplied = { model.message("Wallpaper applied.") },
@@ -414,9 +430,9 @@ internal fun DelayedViewerLoadingBar(loading: Boolean, animate: Boolean, modifie
 
 @Composable
 internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit, fitHeight: Boolean, onFit: () -> Unit, safe: Boolean,
-    originalAvailable: Boolean, downloaded: Boolean, favoriteError: String?, animate: Boolean, preparingApply: Boolean, onDownload: () -> Unit,
-    onApply: () -> Unit, onTagSearch: (WallpaperTag) -> Unit, onRetry: () -> Unit) {
+    onExpandedChange: (Boolean) -> Unit, safe: Boolean,
+    originalAvailable: Boolean, downloaded: Boolean, favoriteError: String?, animate: Boolean, glassStyle: String = "Solid", frost: Int = 0, refraction: Int = 50, backdrop: DockBackdrop? = null,
+    onTagSearch: (WallpaperTag) -> Unit, onRetry: () -> Unit) {
     val context = LocalContext.current
     val haptics = rememberChromoraHaptics()
     val format = when (detail.mime) { "image/jpeg" -> "JPEG"; "image/png" -> "PNG"; else -> null }
@@ -424,27 +440,27 @@ internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, exp
         "${detail.wallpaper.width} × ${detail.wallpaper.height}" else "Wallpaper"
     val secondary = Color(0xFFBFC1CC)
     var handleDrag by remember { mutableFloatStateOf(0f) }
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = Color(0xF21B1C25), contentColor = Color.White, shadowElevation = 12.dp) {
-        Column(Modifier.then(if (animate) Modifier.animateContentSize() else Modifier).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-            Column(Modifier.fillMaxWidth().semantics { contentDescription = if (expanded) "Collapse details" else "Expand details" }.clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse details" else "Expand details") {
+    Surface(modifier = if (expanded) Modifier.widthIn(max = 280.dp).fillMaxWidth() else Modifier.widthIn(max = 240.dp), shape = RoundedCornerShape(22.dp),
+        color = Color.Transparent, contentColor = Color.White, shadowElevation = 6.dp) {
+        Box {
+        if (glassStyle != "Solid") LiquidDockBackdrop(backdrop, Color(0xFF1B1C25), Modifier.matchParentSize(), frost = frost, refraction = refraction)
+        val scrim = if (glassStyle == "Glass") 0.58f else 0.72f
+        Column(Modifier.background(Color(0xFF1B1C25).copy(alpha = scrim)).then(if (animate) Modifier.animateContentSize() else Modifier).padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Column(Modifier.semantics { contentDescription = if (expanded) "Collapse details" else "Expand details" }.clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse details" else "Expand details") {
                 haptics.click(); onExpandedChange(!expanded)
             }.pointerInput(expanded) {
                 detectVerticalDragGestures(onDragStart = { handleDrag = 0f }, onVerticalDrag = { change, amount ->
                     handleDrag += amount; change.consume()
                 }, onDragEnd = {
-                    if (handleDrag < -24f) { haptics.click(); onExpandedChange(true) }
-                    else if (handleDrag > 24f) { haptics.click(); onExpandedChange(false) }
+                    if (handleDrag > 24f) { haptics.click(); onExpandedChange(true) }
+                    else if (handleDrag < -24f) { haptics.click(); onExpandedChange(false) }
                     handleDrag = 0f
                 })
-            }.padding(top = 10.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(36.dp).height(4.dp).background(Color(0xFF888B97), CircleShape))
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(dimensions, style = MaterialTheme.typography.titleMedium)
-                        Text(listOfNotNull(format, if (state.loading) "Loading details…" else null).joinToString(" · "), color = secondary, style = MaterialTheme.typography.bodySmall)
-                    }
+            }.heightIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(20.dp), tint = secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(dimensions, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     if (detail.wallpaper.purity == Purity.SKETCHY || detail.wallpaper.purity == Purity.NSFW) {
                         val rating = ratingColors(detail.wallpaper.purity)
                         Surface(color = rating.background, contentColor = rating.foreground, shape = CircleShape) {
@@ -458,6 +474,8 @@ internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, exp
                 Column(Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val filename = detail.originalUrl?.let { android.net.Uri.parse(it).lastPathSegment }?.takeIf { it.isNotBlank() } ?: detail.wallpaper.id
+                    format?.let { Text("Format: $it", color = secondary, style = MaterialTheme.typography.bodySmall) }
+                    detail.fileSize?.let { Text("File size: ${android.text.format.Formatter.formatShortFileSize(context, it)}", color = secondary, style = MaterialTheme.typography.bodySmall) }
                     Text(filename, color = secondary, style = MaterialTheme.typography.bodySmall)
                     if (detail.views != null || detail.favorites != null) Text(listOfNotNull(detail.views?.let { "$it views" }, detail.favorites?.let { "$it favorites" }).joinToString(" · "), color = secondary, style = MaterialTheme.typography.bodySmall)
                     if (!detail.source.isNullOrBlank()) {
@@ -470,8 +488,13 @@ internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, exp
                             } else Modifier)
                     }
                     if (detail.tags.isNotEmpty()) {
-                        Text("Tags", style = MaterialTheme.typography.labelMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val tagScroll = rememberScrollState()
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tags", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null,
+                                modifier = Modifier.size(16.dp).graphicsLayer { alpha = if (tagScroll.canScrollForward) 1f else 0f }, tint = secondary)
+                        }
+                        Row(Modifier.horizontalScroll(tagScroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             detail.tags.forEach { tag ->
                                 val (background, foreground) = when (tag.purity) {
                                     Purity.SFW -> Color(0xFF143F2A) to Color(0xFFC4F4D0)
@@ -502,32 +525,11 @@ internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, exp
                 if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 else LinearProgressIndicator(progress = { progress.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconToggleButton(checked = fitHeight, onCheckedChange = { haptics.selection(); onFit() },
-                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Color(0xFF363844), contentColor = Color.White,
-                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-                    Icon(painterResource(R.drawable.ic_fit_height), contentDescription = if (fitHeight) "Show entire image" else "Fit image height")
-                }
-                if (!downloaded) {
-                    FilledTonalIconButton(onClick = { haptics.click(); onDownload() }, enabled = safe && originalAvailable && state.savedUri == null && !state.downloading,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF363844), contentColor = Color.White)) {
-                        Icon(painterResource(if (state.savedUri == null) R.drawable.ic_download else R.drawable.ic_check),
-                            contentDescription = if (state.savedUri == null) "Download wallpaper" else "Wallpaper downloaded")
-                    }
-                }
-                Button(onClick = { haptics.click(); onApply() },
-                    enabled = safe && (state.savedUri != null || originalAvailable) && !state.downloading && !preparingApply,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-                    Icon(painterResource(R.drawable.ic_wallpaper), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (preparingApply) "Preparing…" else "Set wallpaper")
-                }
-            }
             if (!downloaded && state.savedUri == null && !state.downloading && (!safe || (!originalAvailable && !state.loading))) {
                 Text(if (!safe) "Unavailable with current content settings." else "Connect to load the original image.",
                     color = secondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             }
+        }
         }
     }
 }

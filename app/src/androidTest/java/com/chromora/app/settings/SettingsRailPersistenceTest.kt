@@ -1,6 +1,8 @@
 package com.chromora.app.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.chromora.app.saved.SavedRepository
@@ -20,6 +22,49 @@ import org.junit.Test
 import java.io.File
 
 class SettingsRailPersistenceTest {
+    @Test fun dockStyleDefaultsToGlassAndPersists() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("dock-glass-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            assertEquals("Glass", repo.settings.first().dockGlassStyle)
+            assertEquals(0, repo.settings.first().dockFrost)
+            assertEquals(50, repo.settings.first().dockRefraction)
+            repo.setDockFrost(35)
+            repo.setDockRefraction(75)
+            job.cancelAndJoin()
+            val reopenedJob = SupervisorJob()
+            try {
+                val reopened = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(reopenedJob + Dispatchers.IO), produceFile = { file }))
+                assertEquals(35, reopened.settings.first().dockFrost)
+                assertEquals(75, reopened.settings.first().dockRefraction)
+                reopened.setDockGlassStyle("Solid")
+                assertEquals("Solid", reopened.settings.first().dockGlassStyle)
+                reopened.resetAppearance()
+                assertEquals("Glass", reopened.settings.first().dockGlassStyle)
+                assertEquals(0, reopened.settings.first().dockFrost)
+                assertEquals(50, reopened.settings.first().dockRefraction)
+            } finally { reopenedJob.cancelAndJoin() }
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
+    @Test fun olderFrostedPreferenceIsPreserved() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("dock-migration-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file })
+            store.edit { it[booleanPreferencesKey("dock_glass_frosted")] = true }
+            val repo = SettingsRepository(store)
+            assertEquals("Glass", repo.settings.first().dockGlassStyle)
+            assertEquals(50, repo.settings.first().dockFrost)
+            repo.setDockGlassStyle("Glass")
+            assertEquals("Glass", repo.settings.first().dockGlassStyle)
+            assertEquals(50, repo.settings.first().dockFrost)
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
     @Test fun fivePercentTextSizePersists() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File.createTempFile("text-size-", ".preferences_pb", context.cacheDir)

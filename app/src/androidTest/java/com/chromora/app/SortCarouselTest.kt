@@ -20,11 +20,40 @@ import com.chromora.app.settings.AppSettings
 import com.chromora.app.settings.FeedLayoutControls
 import com.chromora.app.settings.SettingsDial
 import com.chromora.app.settings.ThemeActionButtons
+import com.chromora.app.settings.DockEffectSlider
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 
 class SortCarouselTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun glassSliderPreviewsBeforeRelease() {
+        var preview: Int? = null
+        var saved: Int? = null
+        rule.setContent { MaterialTheme { DockEffectSlider("Frost", 0, { preview = it }, { saved = it }) } }
+        rule.onNodeWithContentDescription("Frost").performTouchInput { down(Offset(width * 0.3f, center.y)); moveTo(Offset(width * 0.7f, center.y)) }
+        rule.runOnIdle { org.junit.Assert.assertTrue((preview ?: 0) > 0); org.junit.Assert.assertNull(saved) }
+        rule.onNodeWithContentDescription("Frost").performTouchInput { up() }
+        rule.runOnIdle { org.junit.Assert.assertEquals(preview, saved) }
+    }
+
+    @Test fun feedChoicesWrapForNarrowLargeText() {
+        var settings by mutableStateOf(AppSettings())
+        val density = rule.density.density
+        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(density, 1.5f)) {
+            MaterialTheme { Column(Modifier.width(240.dp).verticalScroll(rememberScrollState())) {
+                FeedLayoutControls(settings, { settings = settings.copy(columns = it) }, { settings = settings.copy(corners = it) },
+                    { settings = settings.copy(spacing = it) }, { settings = settings.copy(crop = it) }, { settings = settings.copy(motion = it) })
+            } }
+        } }
+        rule.onNodeWithContentDescription("Spacing: Comfortable").performScrollTo().assertIsDisplayed().assertIsSelected()
+        rule.onNodeWithContentDescription("Spacing: Roomy").performScrollTo().performClick().assertIsSelected()
+    }
 
     @Test fun storageDialsAndThemeActionsWork() {
         var cache by mutableStateOf("256 MB")
@@ -45,15 +74,16 @@ class SortCarouselTest {
         }
     }
 
-    @Test fun feedLayoutDialsUpdateEachSetting() {
+    @Test fun feedLayoutChoicesUpdateEachSetting() {
         var settings by mutableStateOf(AppSettings())
         rule.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
             FeedLayoutControls(settings, { settings = settings.copy(columns = it) }, { settings = settings.copy(corners = it) },
                 { settings = settings.copy(spacing = it) }, { settings = settings.copy(crop = it) }, { settings = settings.copy(motion = it) })
         } } }
-        listOf("layout_columns", "layout_corners", "layout_spacing", "layout_fit", "layout_motion").forEach { tag ->
-            rule.onNodeWithTag(tag).performScrollTo().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.3f, durationMillis = 500) }
+        listOf("Phone columns: 3", "Thumbnail corners: 24 dp", "Spacing: Roomy", "Thumbnail fit: Fit", "Go-to-top animation: Off").forEach { choice ->
+            rule.onNodeWithContentDescription(choice).performScrollTo().performClick().assertIsSelected()
         }
+        rule.onNodeWithContentDescription("Grid preview: 3 columns, fit").assertExists()
         rule.runOnIdle {
             org.junit.Assert.assertEquals(3, settings.columns)
             org.junit.Assert.assertEquals(24, settings.corners)

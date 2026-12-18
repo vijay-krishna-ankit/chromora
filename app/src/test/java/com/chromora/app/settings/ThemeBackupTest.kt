@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ThemeBackupTest {
+    @Test fun `dock style round trips and older backups default to glass`() {
+        for (style in SettingsRepository.dockGlassStyles) {
+            val theme = ThemeBackup.fromSettings(AppSettings(dockGlassStyle = style))
+            assertEquals(theme, ThemeBackupCodec.decode(ThemeBackupCodec.encode(theme)))
+        }
+        val old = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace(",\"dockGlassStyle\":\"Glass\"", "")
+        assertEquals("Glass", ThemeBackupCodec.decode(old).dockGlassStyle)
+        val custom = ThemeBackup.fromSettings(AppSettings(dockFrost = 25, dockRefraction = 80))
+        assertEquals(custom, ThemeBackupCodec.decode(ThemeBackupCodec.encode(custom)))
+        val legacy = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace("\"dockGlassStyle\":\"Glass\"", "\"dockGlassStyle\":\"Frosted\"").replace(",\"dockFrost\":0", "").replace(",\"dockRefraction\":50", "")
+        assertEquals(50, ThemeBackupCodec.decode(legacy).dockFrost)
+        assertEquals("Glass", ThemeBackupCodec.decode(legacy).dockGlassStyle)
+    }
     @Test fun `five percent text sizes round trip through theme files`() {
         for (size in listOf(95, 105, 115)) {
             val theme = ThemeBackup.fromSettings(AppSettings(fontScale = size))

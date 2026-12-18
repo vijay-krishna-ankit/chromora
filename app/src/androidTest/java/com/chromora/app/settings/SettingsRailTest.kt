@@ -32,4 +32,11 @@ class SettingsCategoryOverviewTest {
         rule.runOnIdle { assertEquals(SettingsSection.APPEARANCE, selectedSection.value) }
         rule.onNodeWithText("Motion").assertDoesNotExist()
     }
+    @Test fun overviewShowsCurrentAppearanceAndLayout() {
+        rule.setContent {
+            MaterialTheme { SettingsCategoryOverview(Modifier, 0.dp, AppSettings(appearance = "Dark", palette = "Ocean", columns = 3, crop = false)) {} }
+        }
+        rule.onNodeWithText("Dark · Ocean").assertExists()
+        rule.onNodeWithText("3 columns · Fit").assertExists()
+    }
 }
