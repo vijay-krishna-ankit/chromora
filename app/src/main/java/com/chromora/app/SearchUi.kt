@@ -7,6 +7,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -40,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -79,7 +83,7 @@ internal val filtersSaver = listSaver<Filters, Any>(
 )
 
 @Composable
-fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: SettingsViewModel, onClose: () -> Unit, onResults: () -> Unit) {
+fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: SettingsViewModel, onClose: () -> Unit, onResults: () -> Unit, initialFilterSection: String = "", filterRequest: Int = 0, focusRequester: FocusRequester? = null) {
     val haptics = rememberChromoraHaptics()
     val state by model.state.collectAsStateWithLifecycle()
     val history by model.history.collectAsStateWithLifecycle()
@@ -99,7 +103,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
     BackHandler(onBack = onClose)
     fun submit() {
         haptics.click()
-        error = if (draft.isBlank()) model.applyFilters(filters) else model.search(mode, draft, filters)
+        error = if (draft.isBlank()) model.applyFilters(filters, clearQuery = true) else model.search(mode, draft, filters)
         if (error == null) onResults()
     }
     fun resetAll() {
@@ -125,7 +129,8 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Search", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     OutlinedTextField(value = draft, onValueChange = { draft = it; model.saveDraft(mode, it); error = null },
-                            placeholder = { Text(hint) }, singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(), isError = error != null,
+                            placeholder = { Text(hint) }, singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier), isError = error != null,
+                            trailingIcon = if (draft.isNotEmpty()) ({ IconButton(onClick = { haptics.click(); draft = ""; model.saveDraft(mode, ""); error = null }) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear search text") } }) else null,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }))
                     if (history.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -138,7 +143,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(entry.input, maxLines = 1, style = MaterialTheme.typography.labelLarge,
-                                                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Search for ${entry.input}") { haptics.selection(); draft = entry.input; model.saveDraft(SearchMode.TEXT, draft); error = model.search(SearchMode.TEXT, draft, filters); if (error == null) onResults() }.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp))
+                                                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Use recent search ${entry.input}") { haptics.selection(); draft = entry.input; model.saveDraft(SearchMode.TEXT, draft); error = null }.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp))
                                             IconButton(onClick = { haptics.click(); model.deleteHistory(entry.id) }, modifier = Modifier.size(40.dp)) {
                                                 Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove ${entry.input} from recent searches", modifier = Modifier.size(16.dp))
                                             }
@@ -156,7 +161,7 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
                 Text("Refine results", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Filters are combined with your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilterSections(filters, { filters = it; error = null; defaultMessage = null }, allowNsfw, settings.motion != "Off")
+            FilterSections(filters, { filters = it; error = null; defaultMessage = null }, allowNsfw, settings.motion != "Off", initialFilterSection, filterRequest)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               ActionButton(onClick = { resetAll() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -271,7 +276,7 @@ private fun FilterPresetDialog(settingsModel: SettingsViewModel, filters: Filter
 }
 
 @Composable
-private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowNsfw: Boolean, animate: Boolean) {
+private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowNsfw: Boolean, animate: Boolean, initialSection: String = "", filterRequest: Int = 0) {
     val haptics = rememberChromoraHaptics()
     val selectedCategories = buildList {
         if (filters.general) add("General")
@@ -292,8 +297,15 @@ private fun FilterSections(filters: Filters, onChange: (Filters) -> Unit, allowN
     }
     val ratios = filters.ratios.split(',').filter { it.isNotBlank() }.map { it.replace('x', ':') }
     val selectedShade = paletteFamilies.flatMap { it.shades }.firstOrNull { it.value == filters.color }
-    var expanded by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var expanded by remember { mutableStateOf(initialSection) }
+    val filterLocation = remember { BringIntoViewRequester() }
+    LaunchedEffect(initialSection, filterRequest) {
+        if (initialSection.isNotEmpty()) {
+            expanded = initialSection
+            filterLocation.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(filterLocation), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterSectionCard("Categories", selectedCategories.joinToString().ifBlank { "Choose at least one" }, R.drawable.ic_layout, 0, expanded == "Categories", { expanded = if (expanded == "Categories") "" else "Categories" }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("General" to filters.general, "Anime" to filters.anime, "People" to filters.people).forEach { (label, selected) ->
@@ -378,7 +390,8 @@ internal fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit, a
 
 @Composable
 internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, animate: Boolean,
-    description: String, tag: String, modifier: Modifier = Modifier, familyColors: List<Color>? = null) {
+    description: String, tag: String, modifier: Modifier = Modifier, familyColors: List<Color>? = null,
+    centerFraction: Float = 1f / 3f, uniformLabels: Boolean = false) {
     val haptics = rememberChromoraHaptics()
     val middle = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2) % options.size
     val pager = rememberPagerState(initialPage = middle + selectedIndex, pageCount = { Int.MAX_VALUE })
@@ -413,10 +426,11 @@ internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (In
         else if (highlight.luminance() > 0.179f) Color(0xFF111111) else Color.White
         Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth(1f / 3f).height(44.dp).clip(CircleShape).background(highlight))
-                val itemWidth = maxWidth / 3
+                val fraction = centerFraction.coerceIn(1f / 3f, 0.5f)
+                Box(Modifier.fillMaxWidth(fraction).height(44.dp).clip(CircleShape).background(highlight))
+                val itemWidth = maxWidth * fraction
                 HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag(tag), pageSize = PageSize.Fixed(itemWidth),
-                    contentPadding = PaddingValues(horizontal = itemWidth), beyondViewportPageCount = 1) { page ->
+                    contentPadding = PaddingValues(horizontal = (maxWidth - itemWidth) / 2), beyondViewportPageCount = 1) { page ->
                     val index = page % options.size
                     val selected = page == pager.currentPage
                     val label = options[index]
@@ -430,7 +444,7 @@ internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (In
                         if (selected) contentDescription = "$description $label, option ${index + 1} of ${options.size}. Swipe or tap an adjacent option to change."
                     }, contentAlignment = Alignment.Center) {
                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                            style = if (selected || uniformLabels) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
                             color = if (selected) highlightedText else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 3.dp))
                     }

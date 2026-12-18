@@ -2,6 +2,70 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Adaptive dock: Home, Library and Settings use a compact icon-only capsule and springing selection, with contextual bridged orbs. Wallpaper-backed glass, viewer integration and contextual actions are implemented; device visual, accessibility and performance checks remain pending.
+
+- Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
+
+- Focused emulator checks exercise zero and adjustable frost, and verify unavailable radial actions cannot be activated.
+
+- The Library options orb opens its radial menu on tap for All, Liked, Downloaded and refresh. A colored label shows the current view beneath the title; the duplicate filter chips and header refresh are removed. The added Library collection interface was removed; existing stored local collection data is retained.
+
+- Home uses the search-icon context orb as its search and filters entry point; the duplicate header button has been removed. Search results retain their active-query controls.
+
+- The Wallhaven viewer's options orb opens local-favorite, download, set and share actions on tap; a long press downloads when available. Unavailable actions are disabled. The local-file viewer can set a permitted image or review its rating. Download/apply use the existing content-policy gates; device visual checks remain pending.
+
+- The Wallhaven viewer has an expandable top-left resolution and info control with format, available file size, source, counts and tags. Tapping the control, tapping outside or pressing Back collapses it. It uses the selected dock style with a contrast scrim; device visual and performance checks remain pending.
+
+- The local-file viewer uses the same info control and options menu, with protected Set and Share actions. Download is marked as already complete; local files without a Wallhaven ID cannot be liked. Device sharing and visual checks remain pending.
+
+- The viewer uses a shield for the content-rating control and retains the warning icon for unknown ratings; device visual checks remain pending.
+
+- The info card uses a translucent tint, and a small chevron indicates when additional tags remain off-screen without changing the card size. Device visual and contrast checks remain pending.
+
+- Search provides a focus orb and filter shortcuts. A saved leading/trailing orb preference follows RTL layout direction; main-screen scrolling fades the dock until scrolling reverses or it is touched. Device gesture, contrast and accessibility checks remain pending.
+
+- The Search & filters page selects the search orb; the shared circular highlight tracks it and the main destinations, whose end controls have matched spacing. Device visual checks remain pending.
+
+- Text-search results keep the context orb selected; submitting filters with an empty search clears any previous query and selects Home. The scrolling fade preserves the dock shadow outside its bounds; visual verification remains pending.
+
+- Submitted search text is retained when reopening Search & filters and can be cleared from the field. Returning to Home ends the active search, including when results are scrolled.
+
+- Selecting a recent search fills the field and leaves Search & filters open until the user submits it.
+
+- Settings pages use consistent page-title, setting-label and supporting-text styles. Carousel labels are grouped with their controls and selected values have a wider center area; visual and large-text device checks remain pending.
+
+- Feed layout groups grid, motion and navigation choices into cards, with direct selections and an illustrative grid preview that responds to the layout settings. Device visual and large-text checks remain pending.
+
+- Account, Privacy, Appearance, Storage, Experimental and About settings group related controls into consistently styled sections. Device visual, scrolling and large-text checks remain pending.
+
+- Settings overview summarizes appearance, feed and app lock; privacy controls explain their individual effects, Glass controls preview while dragging, and Storage shows cache usage against the active limit. Feed choices wrap when space or text size requires it; About separates app information, launcher icons and links. Physical-device visual checks remain pending.
+
+- The About page places the dancing cat beside the Links & support actions when space allows, wrapping it within the card on narrow layouts.
+
+- The dock is narrower, with consistent inset around the end destination controls and clearance before the orb bridge. Device visual checks remain pending.
+
+- The Library destination uses a floppy-disk icon for saved content, including the Library menu's Show all action. Device visual checks remain pending.
+
+- The narrower dock uses a circular resting selection and animates between a bridged orb and a centered capsule when contextual actions change; reduced-motion settings disable the transition. Device visual checks remain pending.
+
+- Appearance offers Glass and Solid, with Glass as default. Glass has persisted Frost and Refraction sliders, included in theme backups; defaults reproduce the earlier clear Glass effect and older Frosted settings migrate to Glass with frost. The dock and radial actions share those effects. Android 13+ supports refraction; Android 12 supports blur. Solid skips backdrop rendering. Low-memory and power-saving devices use a contrast-aware translucent fallback. The GPU path samples only already-protected Compose rendering; it does not read raw images or capture screen pixels. Device visual, scrolling and performance checks remain pending.
+
+- Glass uses a lighter tint with stronger edge refraction. Icons have no halo or white outline; the light-mode fallback color is dark grey. Visibility over varying images still needs device review.
+
+- On Android 13+ with the glass backdrop enabled, inactive dock and radial icons choose a light or dark color from the nearby protected Compose layer. Other devices use the theme color. The selected icon retains its highlight color; device visual and performance checks remain pending.
+
+- The active glass-dock blob uses the theme accent, a subtle idle deformation and an organically deforming, damped stretch-and-settle transition; reduced motion disables both animations. Device visual and performance checks remain pending.
+
+- Context-orb actions open in a compact arc close to the orb where screen space permits, with labeled accessibility controls; tap outside or press Back to dismiss. Popup placement accounts for edge-to-edge screen coordinates. Device checks across screen sizes and visual refinements remain pending.
+
+- The open context orb exposes a close action and dismisses its menu without invoking the underlying screen action.
+
+- Context menus contain at most four actions at an equal radius around the orb; outer actions are raised to clear rounded bottom corners. Device checks near screen edges remain pending.
+
+- Context actions animate outward from and back into the orb as staggered, stretching drops. App and system motion settings can disable this animation; visual and performance checks remain pending.
+
+- Horizontal swipes navigate and wrap between Home, Library and the Settings overview, excluding search and settings category pages. Device gesture checks remain pending.
+
 - Git ignore rules cover local Kotlin and native build caches, packages, environment files and signing certificates. Some Android Studio project files were already tracked before the ignore rule and remain tracked.
 
 - Wallpaper composition guides use local contrast blending over the preview. Device visual and performance checks remain pending.
@@ -90,7 +154,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 - Subtle system haptics now accompany deliberate navigation, selection, toggle, favorite and viewer actions; continuous scroll and image gestures remain quiet. Device-specific haptic strength still needs physical-device confirmation.
 - Optional app lock is available in Content privacy settings. Enabling and disabling it requires Android system authentication (strong biometric or device PIN/pattern/password), and the app requires authentication again when returning to the foreground. Device-level authentication still needs physical-device verification.
 - When app lock is enabled, Chromora switches to a fingerprint lock cover as soon as the activity is leaving the foreground, before the overview representation is recorded. `FLAG_SECURE` protects foreground content and is released only after Compose commits the cover, so Overview can show the lock message and fingerprint mark. Physical-device transition timing still needs to be checked.
-- M5 personalization: Home, Library and Settings navigation, local favorites and local collection actions from the viewer are implemented. Library merges favorites and downloads with Both as the default filter, plus Liked and Downloaded views; matching wallpaper IDs are deduplicated and display separate status badges. Collections are not shown in Library. Download discovery includes app-owned `Pictures/Chromora` media and the selected folder. Wallhaven user collections are deferred at the user's request. The filter color wheel snaps to supported colors; a standalone Color Compass and richer previews remain pending. Preferences use Jetpack Preferences DataStore; the specified Proto DataStore migration, arbitrary primary/surface colors, remaining advanced theme tokens and full motion coverage remain pending. M5 is not complete.
+- M5 personalization: Home, Library and Settings navigation, local favorites and local collection actions from the viewer are implemented. Library merges favorites and downloads with Both as the default filter, plus Liked and Downloaded views; matching wallpaper IDs are deduplicated and display separate status badges. Download discovery includes app-owned `Pictures/Chromora` media and the selected folder. Wallhaven user collections are deferred at the user's request. The filter color wheel snaps to supported colors; a standalone Color Compass and richer previews remain pending. Preferences use Jetpack Preferences DataStore; the specified Proto DataStore migration, arbitrary primary/surface colors, remaining advanced theme tokens and full motion coverage remain pending. M5 is not complete.
 - Home pull-to-refresh moves the header and feed with the gesture while the bottom navigation pill stays anchored, fades in a pull prompt and displays the spectrum loader while refreshing; device-level animation checks remain pending.
 - Viewer navigation preloads permitted originals for up to two neighbors on either side into the shared image cache. Swipes reveal only cache-backed neighboring images and settle to the adjacent wallpaper after a quarter-width threshold; shorter gestures return to the current image. Cache reuse, memory use, gesture timing and transitions still require device checks.
 - Viewer loading bars appear only after a short delay, avoiding flashes on fast cached-image loads while still indicating slower requests.

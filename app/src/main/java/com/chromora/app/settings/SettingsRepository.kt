@@ -32,7 +32,8 @@ data class AppSettings(
     val defaultFilters: Filters = Filters(), val filterPresets: List<FilterPreset> = emptyList(),
     val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
     val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false,
-    val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false
+    val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false,
+    val dockOrbLeading: Boolean = false, val dockGlassStyle: String = "Glass", val dockFrost: Int = 0, val dockRefraction: Int = 50
 )
 data class FilterPreset(val name: String, val filters: Filters)
 
@@ -48,6 +49,11 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val crop = booleanPreferencesKey("crop")
     private val fontScale = intPreferencesKey("font_scale")
     private val motion = stringPreferencesKey("motion")
+    private val dockOrbLeading = booleanPreferencesKey("dock_orb_leading")
+    private val dockGlassFrosted = booleanPreferencesKey("dock_glass_frosted")
+    private val dockGlassStyle = stringPreferencesKey("dock_glass_style")
+    private val dockFrost = intPreferencesKey("dock_frost")
+    private val dockRefraction = intPreferencesKey("dock_refraction")
     private val filters = stringPreferencesKey("default_filters")
     private val filterPresets = stringPreferencesKey("filter_presets")
     private val customHue = intPreferencesKey("custom_hue")
@@ -84,6 +90,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             crop = p[crop] ?: true,
             fontScale = p[fontScale]?.takeIf { it in fontScaleOptions } ?: 100,
             motion = p[motion]?.takeIf { it in listOf("Off", "Reduced", "Standard") } ?: "Standard",
+            dockOrbLeading = p[dockOrbLeading] ?: false,
+            dockGlassStyle = p[dockGlassStyle]?.takeIf { it in dockGlassStyles } ?: "Glass",
+            dockFrost = p[dockFrost]?.coerceIn(0, 100) ?: if (p[dockGlassStyle] == "Frosted" || (p[dockGlassStyle] == null && p[dockGlassFrosted] == true)) 50 else 0,
+            dockRefraction = p[dockRefraction]?.coerceIn(0, 100) ?: 50,
             customHue = p[customHue]?.takeIf { it in 0..359 } ?: 260,
             customPoints = if (singleCustom) savedHues.take(1) else savedHues,
             gradientPoints = if (singleCustom) savedPoints.take(1) else savedPoints,
@@ -130,6 +140,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setCrop(v: Boolean) { store.edit { it[crop] = v } }
     suspend fun setFontScale(v: Int) { require(v in fontScaleOptions); store.edit { it[fontScale] = v } }
     suspend fun setMotion(v: String) { require(v in listOf("Off", "Reduced", "Standard")); store.edit { it[motion] = v } }
+    suspend fun setDockOrbLeading(v: Boolean) { store.edit { it[dockOrbLeading] = v } }
+    suspend fun setDockGlassStyle(v: String) { require(v in dockGlassStyles); store.edit { if (it[dockFrost] == null && (it[dockGlassStyle] == "Frosted" || (it[dockGlassStyle] == null && it[dockGlassFrosted] == true))) it[dockFrost] = 50; it[dockGlassStyle] = v; it.remove(dockGlassFrosted) } }
+    suspend fun setDockFrost(v: Int) { require(v in 0..100); store.edit { it[dockFrost] = v } }
+    suspend fun setDockRefraction(v: Int) { require(v in 0..100); store.edit { it[dockRefraction] = v } }
     suspend fun setCustomHue(v: Int) { require(v in 0..359); store.edit { it[customHue] = v } }
     suspend fun setCustomPoints(v: List<Int>) { require(v.size in 1..3 && v.all { it in 0..359 }); store.edit { p -> p[customPoints] = (if (p[palette] == "Custom" && p[appearance] == "AMOLED") v.take(1) else v).joinToString(",") } }
     suspend fun setGradientPoints(v: List<ThemePoint>) { ThemePointsCodec.encode(v); store.edit { p ->
@@ -155,6 +169,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             it[appearance] = v.appearance; it[palette] = v.palette; it[columns] = v.columns
             it[corners] = v.corners; it[spacing] = v.spacing; it[crop] = v.crop
             it[fontScale] = v.fontScale; it[motion] = v.motion; it[customHue] = v.customHue
+            it[dockGlassStyle] = v.dockGlassStyle; it[dockFrost] = v.dockFrost; it[dockRefraction] = v.dockRefraction; it.remove(dockGlassFrosted)
             if (v.customPoints.isEmpty()) it.remove(customPoints) else it[customPoints] = v.customPoints.joinToString(",")
             if (v.gradientPoints.isEmpty()) it.remove(gradientPoints) else it[gradientPoints] = ThemePointsCodec.encode(v.gradientPoints).toString()
             it[customThemeStyle] = ThemeStyleCodec.encode(v.customThemeStyle).toString()
@@ -182,12 +197,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         }
     }
     suspend fun deleteFilterPreset(name: String) { store.edit { prefs -> prefs[filterPresets] = gson.toJson(decodeFilterPresets(prefs[filterPresets], gson).filterNot { it.name == name }) } }
-    suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(customPoints); it.remove(gradientPoints); it.remove(customThemeStyle); it.remove(surfaceTone); it.remove(elevation) } }
+    suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(customPoints); it.remove(gradientPoints); it.remove(customThemeStyle); it.remove(surfaceTone); it.remove(elevation); it.remove(dockGlassStyle); it.remove(dockGlassFrosted); it.remove(dockFrost); it.remove(dockRefraction) } }
     companion object {
         val fontScaleOptions = (90..120 step 5).toList()
         val appIconChoices = listOf(0, 1, 2, 3, 7, 8, 10)
         val preloadModes = listOf("Wi-Fi only", "Any network", "Off")
         val appearances = listOf("System", "Light", "Dark", "AMOLED")
+        val dockGlassStyles = listOf("Glass", "Solid")
         val palettes = listOf("System", "Aurora", "Forest", "Ocean", "Sunset", "Midnight", "Minimal", "Monochrome", "Cyberpunk", "Custom")
     }
 }

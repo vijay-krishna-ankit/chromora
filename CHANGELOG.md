@@ -3,6 +3,57 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Moved the dancing cat into the About page's Links & support card.
+- Added live Glass slider previews, settings overview summaries, individual privacy descriptions, cache usage progress, responsive choices and separate About sections.
+- Grouped related controls across the remaining Settings pages, clarifying privacy, appearance and storage tasks.
+- Redesigned Feed layout with a live grid illustration, direct selection controls, and grouped grid, motion and navigation settings.
+- Standardized Settings typography and grouped carousel labels with their controls, giving selected values more room.
+- Made glass dock and radial icons choose a light or dark color from the protected backdrop on supported devices.
+- Changed light-mode glass dock and radial icons to dark grey and removed their halo and white outlines.
+- Made radial actions follow the dock's Glass or Solid style, including the Frost and Refraction settings.
+- Verified zero and adjustable frost rendering and protected disabled radial actions with emulator coverage.
+- Replaced the Frosted dock style with adjustable Frost and Refraction sliders under Glass, preserving the current Glass defaults and migrating older Frosted preferences.
+- Added navigation checks for rapid selection changes and minimum touch targets in left-to-right and right-to-left layouts.
+- Replaced the viewer's content-rating info icon with a shield to distinguish it from image details.
+- Aligned the local-file viewer with the image-info control and options menu, including local image sharing.
+- Made the viewer info card more translucent and added a small chevron when more tags can be revealed by scrolling.
+- Moved wallpaper information to an expandable top-left resolution control, moved sharing to the radial menu, and removed the viewer's collection control.
+- Replaced the viewer's large details panel with a compact expandable card that follows the dock style and shows available file size.
+- Moved viewer favorite, download and set actions into a tap-open options orb; holding the orb downloads when available. Removed the duplicate viewer controls and fit-height button.
+- Made the Library options orb open its radial menu on tap, replaced the filter chips with a colored current-view label, and removed the duplicate refresh button.
+- Made recent-search chips fill the search field without submitting, so filters can be adjusted first.
+- Preserved submitted search text when refining filters, added a clear button, and made Home end an active search even when results are scrolled.
+- Kept text-search results selected on the context orb, returned filter-only results to Home, and prevented the faded dock shadow from being clipped.
+- Removed the duplicate Home header search button and gave the Home context orb a search icon.
+- Made the open context orb close its radial menu instead of triggering its primary action, with an accessible close label.
+- Removed the ring around the active navigation highlight.
+- Added a gentle idle deformation to the selected navigation blob, disabled when motion is reduced.
+- Made the active navigation highlight deform into an organic blob during transitions before settling back into a circle.
+- Gave the glass dock's active blob a theme-accent highlight and a softer spring stretch and settle.
+- Made Glass clearer and strengthened refraction near the dock edges, with contrasting icon outlines over changing backgrounds.
+- Added an Appearance carousel for Glass, Frosted and Solid dock styles; Glass is the default.
+- Added a liquid-glass dock with a locally rendered blurred backdrop, lens-like refraction on supported devices, and a contrast-aware fallback.
+- Changed the Library icon to a floppy disk to make saved content easier to recognize.
+- Narrowed the navigation dock and centered its end destinations with consistent clearance.
+- Moved the dock selection to the search orb while Search & filters is open and aligned the circular highlight with the end icons.
+- Animated context actions as staggered drops emerging from and returning to the orb, with a reduced-motion fallback.
+- Made all context-menu actions sit at an equal distance from the orb's center.
+- Raised the outer context actions to clear rounded bottom screen corners.
+- Removed the newly added Library collections interface and limited context menus to four actions.
+- Pulled context actions closer around the orb across all screens, following its upper and outer edges.
+- Brought the context-action arc closer to the orb and reduced its height.
+- Positioned the context fan around the orb and corrected popup anchoring for edge-to-edge screens.
+- Replaced the context orb's action list with an accessible radial fan that follows the orb's side of the dock.
+- Made the selection circular and narrowed the dock; the orb merges into a centered pill when unavailable and returns on contextual pages.
+- Added a leading/trailing context-orb preference, search and local-image viewer actions, and scroll-aware dock fading.
+- Extended the viewer orb to downloaded wallpapers and added a share-link shortcut.
+- Added the main dock to the wallpaper viewer with a guarded download orb and shortcuts to set or locally favorite an image.
+- Added a Library context orb for refreshing downloads and switching local library views.
+- Added an upward swipe on the Home filter orb to open its action menu.
+- Added a Home filter orb menu with shortcuts for sort, random wallpapers and content ratings.
+- Made the navigation dock smaller with icon-only destinations and a smoothly connected Home filter orb.
+- Started the adaptive navigation dock with a theme-tinted floating capsule, springing selection and a connected Home search-and-filters button.
+- Main-page swipe navigation wraps between Home, Library and the Settings overview; search results and settings categories keep their own gestures.
 - Expanded Git ignore rules for Kotlin and native build caches, generated packages, local environment files and signing certificates.
 - Made wallpaper composition guides adapt their contrast to the underlying preview.
 - Added 4×4 and 5×5 grids, diagonal cross, center circles, a golden spiral and 10% margin guides to wallpaper positioning.

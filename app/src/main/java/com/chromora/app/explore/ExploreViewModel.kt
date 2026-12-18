@@ -50,6 +50,7 @@ class ExploreViewModel @Inject constructor(private val repository: WallhavenRepo
         selectedFilters?.validate()?.let { return it }
         val q = try { QueryEncoder.build(mode, input) } catch (e: IllegalArgumentException) { return e.message }
         if (selectedFilters != null) filters = selectedFilters
+        saveDraft(mode, input)
         query = q; idLookup = mode == SearchMode.ID
         reset("${mode.label}: ${input.trim()}")
         viewModelScope.launch { try { library.recordHistory(mode.name, input) } catch (e: CancellationException) { throw e } catch (_: Exception) { mutableHistoryError.value = "Could not save search history." } }
@@ -64,10 +65,11 @@ class ExploreViewModel @Inject constructor(private val repository: WallhavenRepo
     }
     fun explore() { viewModelScope.launch { filters = settings.settings.first().defaultFilters; query = null; idLookup = false; reset("Latest wallpapers · SFW") } }
     fun clearSearch() { clearSearchDraft(); query = null; idLookup = false; reset("Latest wallpapers") }
-    fun applyFilters(value: Filters): String? {
+    fun applyFilters(value: Filters, clearQuery: Boolean = false): String? {
         value.validate()?.let { return it }
         filters = value
-        reset(mutable.value.title)
+        if (clearQuery) { query = null; idLookup = false }
+        reset(if (clearQuery) "Latest wallpapers" else mutable.value.title)
         return null
     }
     private fun reset(title: String) {

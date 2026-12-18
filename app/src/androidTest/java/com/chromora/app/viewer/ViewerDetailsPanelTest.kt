@@ -17,27 +17,30 @@ import org.junit.Test
 class ViewerDetailsPanelTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun detailsExpandAndBothActionsAreAvailable() {
+    @Test fun detailsExpandWithoutDuplicateActionButtons() {
         val detail = WallpaperDetail(Wallpaper("abc123", Purity.SFW, null, 1920, 1080),
             "https://w.wallhaven.cc/full/ab/wallhaven-abc123.jpg", "image/jpeg", "https://example.com", 5, 2,
-            listOf(WallpaperTag(1, "forest", Purity.SFW)))
-        var downloaded by mutableStateOf(false)
+            listOf(WallpaperTag(1, "forest", Purity.SFW), WallpaperTag(2, "mountains", Purity.SFW),
+                WallpaperTag(3, "landscape", Purity.SFW), WallpaperTag(4, "sunset", Purity.SFW)), fileSize = 2_000_000)
         var expanded by mutableStateOf(false)
-        var applied = false
         rule.setContent {
             MaterialTheme {
-                ViewerDetailsPanel(detail = detail, state = ViewerState(savedUri = if (downloaded) Uri.parse("content://test/image") else null),
-                    expanded = expanded, onExpandedChange = { expanded = it }, fitHeight = false, onFit = {},
-                    safe = true, originalAvailable = true, downloaded = downloaded, favoriteError = null, animate = false, preparingApply = false,
-                    onDownload = { downloaded = true }, onApply = { applied = true }, onTagSearch = {}, onRetry = {})
+                ViewerDetailsPanel(detail = detail, state = ViewerState(),
+                    expanded = expanded, onExpandedChange = { expanded = it },
+                    safe = true, originalAvailable = true, downloaded = false, favoriteError = null, animate = false,
+                    onTagSearch = {}, onRetry = {})
             }
         }
         rule.onNodeWithText("forest").assertDoesNotExist()
+        rule.onNodeWithText("1920 × 1080").assertIsDisplayed()
         rule.onNodeWithContentDescription("Expand details").performClick()
         rule.onNodeWithText("forest").assertIsDisplayed()
-        rule.onNodeWithText("Set wallpaper").assertIsEnabled()
-        rule.onNodeWithContentDescription("Download wallpaper").performClick()
-        rule.onNodeWithText("Set wallpaper").performClick()
-        rule.runOnIdle { assertTrue(applied) }
+        rule.onNodeWithText("More tags").assertDoesNotExist()
+        rule.onNodeWithText("Format: JPEG").assertIsDisplayed()
+        rule.onNodeWithText("File size:", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Collapse details").performClick()
+        rule.onNodeWithText("forest").assertDoesNotExist()
+        rule.onNodeWithText("Set wallpaper").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Download wallpaper").assertDoesNotExist()
     }
 }
