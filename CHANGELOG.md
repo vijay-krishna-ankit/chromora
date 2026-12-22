@@ -3,7 +3,8 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
-- Split signed releases into a reviewable candidate and a separate publish phase that reuses the scanned APK and checks its checksum and source commit.
+- Added a release workflow checkbox to publish a GitHub pre-release.
+- Restored the single-run signed release workflow after testing the separate candidate flow.
 - Added README badges for the main-branch debug and release builds and GitHub Pages deployment.
 - Updated README implementation notes and website link, and refreshed the README and website with emulator screenshots of Search, Settings and Appearance.
 - Redesigned all six alternate launcher marks with distinct theme-specific silhouettes and matched them across launcher icons, previews and splash screens.
