@@ -3,6 +3,15 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Redesigned all six alternate launcher marks with distinct theme-specific silhouettes and matched them across launcher icons, previews and splash screens.
+- Refined the Cyberpunk and Holo marks with neon paneling and smooth iridescent layers.
+- Aligned the alternate adaptive launcher marks with the default icon's visual center.
+- Redesigned the six alternate icon loading animations with distinct equalizer, circuit, ribbon, cassette, prism and bubble designs.
+- Replaced Library's liked and downloaded text badges with icons; filtered views show only the other status.
+- Fixed adaptive dock icons sampling a transparent page instead of its background when opening Search or other screens.
+- Checked adaptive dock icon transitions in Light, Dark and AMOLED themes on an emulator.
+- Changed the default dock Frost setting to 30, preserving explicitly saved values.
+- Kept the point under the fingers anchored while zooming the viewer and allowed pinching out of fit-height mode.
 - Moved the dancing cat into the About page's Links & support card.
 - Added live Glass slider previews, settings overview summaries, individual privacy descriptions, cache usage progress, responsive choices and separate About sections.
 - Grouped related controls across the remaining Settings pages, clarifying privacy, appearance and storage tasks.

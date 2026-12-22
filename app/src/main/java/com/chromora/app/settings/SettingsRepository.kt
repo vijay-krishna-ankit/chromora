@@ -14,6 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.settingsStore by preferencesDataStore(name = "chromora_settings")
+internal const val DEFAULT_DOCK_FROST = 30
 
 internal fun decodeCustomPoints(value: String?): List<Int> {
     if (value == null) return emptyList()
@@ -33,7 +34,7 @@ data class AppSettings(
     val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
     val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false,
     val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false,
-    val dockOrbLeading: Boolean = false, val dockGlassStyle: String = "Glass", val dockFrost: Int = 0, val dockRefraction: Int = 50
+    val dockOrbLeading: Boolean = false, val dockGlassStyle: String = "Glass", val dockFrost: Int = DEFAULT_DOCK_FROST, val dockRefraction: Int = 50
 )
 data class FilterPreset(val name: String, val filters: Filters)
 
@@ -92,7 +93,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             motion = p[motion]?.takeIf { it in listOf("Off", "Reduced", "Standard") } ?: "Standard",
             dockOrbLeading = p[dockOrbLeading] ?: false,
             dockGlassStyle = p[dockGlassStyle]?.takeIf { it in dockGlassStyles } ?: "Glass",
-            dockFrost = p[dockFrost]?.coerceIn(0, 100) ?: if (p[dockGlassStyle] == "Frosted" || (p[dockGlassStyle] == null && p[dockGlassFrosted] == true)) 50 else 0,
+            dockFrost = p[dockFrost]?.coerceIn(0, 100) ?: if (p[dockGlassStyle] == "Frosted" || (p[dockGlassStyle] == null && p[dockGlassFrosted] == true)) 50 else DEFAULT_DOCK_FROST,
             dockRefraction = p[dockRefraction]?.coerceIn(0, 100) ?: 50,
             customHue = p[customHue]?.takeIf { it in 0..359 } ?: 260,
             customPoints = if (singleCustom) savedHues.take(1) else savedHues,

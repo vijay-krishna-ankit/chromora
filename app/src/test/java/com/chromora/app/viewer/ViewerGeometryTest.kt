@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ViewerGeometryTest {
+    @Test fun `off center pinch preserves the image point under the fingers`() {
+        assertEquals(200f, anchoredPan(0f, 100f, 300f, 0f, 2f, 500f), 0.001f)
+        assertEquals(35f, anchoredPan(200f, 110f, 300f, 30f, 0.5f, 500f), 0.001f)
+        assertEquals(20f, anchoredPan(0f, 100f, 300f, 0f, 2f, 20f), 0.001f)
+    }
+    @Test fun `height fit ratio permits conversion to regular fit zoom`() {
+        assertEquals(4f, heightFitRatio(300, 600, 2000, 1000), 0.001f)
+        assertEquals(1f, heightFitRatio(300, 600, 1000, 2000), 0.001f)
+        assertEquals(1f, heightFitRatio(0, 600, 1000, 2000), 0.001f)
+    }
     @Test fun `both fit modes reach the same maximum image scale`() {
         for ((width, height) in listOf(2000 to 1000, 1000 to 2000, 500 to 2000)) {
             val regular = viewerMaxZoom(300, 600, width, height, false)

@@ -6,7 +6,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
 
-- Focused emulator checks exercise zero and adjustable frost, and verify unavailable radial actions cannot be activated.
+- Focused emulator checks exercise zero and adjustable frost, verify unavailable radial actions cannot be activated, and confirm adaptive navigation icons change between contrasting content and page backgrounds in Light, Dark and AMOLED modes. Library status badges use icons and omit the active filter's status. Alternate adaptive launcher marks are aligned with the default, and their loading animations respect motion settings. Physical-device verification remains pending.
 
 - The Library options orb opens its radial menu on tap for All, Liked, Downloaded and refresh. A colored label shows the current view beneath the title; the duplicate filter chips and header refresh are removed. The added Library collection interface was removed; existing stored local collection data is retained.
 
@@ -48,7 +48,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - The narrower dock uses a circular resting selection and animates between a bridged orb and a centered capsule when contextual actions change; reduced-motion settings disable the transition. Device visual checks remain pending.
 
-- Appearance offers Glass and Solid, with Glass as default. Glass has persisted Frost and Refraction sliders, included in theme backups; defaults reproduce the earlier clear Glass effect and older Frosted settings migrate to Glass with frost. The dock and radial actions share those effects. Android 13+ supports refraction; Android 12 supports blur. Solid skips backdrop rendering. Low-memory and power-saving devices use a contrast-aware translucent fallback. The GPU path samples only already-protected Compose rendering; it does not read raw images or capture screen pixels. Device visual, scrolling and performance checks remain pending.
+- Appearance offers Glass and Solid, with Glass as default. Glass has persisted Frost and Refraction sliders, included in theme backups; Frost defaults to 30 and older Frosted settings migrate to Glass with frost. The dock and radial actions share those effects. Android 13+ supports refraction; Android 12 supports blur. Solid skips backdrop rendering. Low-memory and power-saving devices use a contrast-aware translucent fallback. The GPU path samples only already-protected Compose rendering; it does not read raw images or capture screen pixels. Device visual, scrolling and performance checks remain pending.
 
 - Glass uses a lighter tint with stronger edge refraction. Icons have no halo or white outline; the light-mode fallback color is dark grey. Visibility over varying images still needs device review.
 
@@ -92,7 +92,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Recent search entries can be removed individually; Clear all retains its confirmation. Device interaction checks remain pending.
 
-- Viewer zoom limits now reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
+- Viewer pinch zoom anchors to the gesture centroid and can transition out of fit-height. Zoom limits reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
 
 - The viewer shows an animated warning for unknown ratings and a muted, still-accessible change-rating icon for known ratings. Device visual checks remain pending.
 

@@ -679,6 +679,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
       SideEffect { setWindowProtection(hasSensitiveItems) }
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Box(Modifier.fillMaxSize().onSizeChanged { pageWidthPx = it.width.toFloat() }) {
+        Box(Modifier.fillMaxSize().dockBackdropSource(dockBackdrop).background(MaterialTheme.colorScheme.background)) {
         if (settings.palette == "Custom" && settings.appearance != "AMOLED") {
             ThemeGradientBackground(settings.gradientPoints.ifEmpty { legacyThemePoints(settings.customPoints, settings.customHue) },
                 MaterialTheme.colorScheme.background, settings.customThemeStyle, Modifier.matchParentSize())
@@ -700,7 +701,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 }
             }
         }
-        Column(Modifier.fillMaxSize().dockBackdropSource(dockBackdrop).nestedScroll(dockScrollConnection)
+        Column(Modifier.fillMaxSize().nestedScroll(dockScrollConnection)
             .pointerInput(selectedTab, searchOpen, state.queryActive, settingsSection) {
                 val swipeEnabled = !searchOpen && when (selectedTab) {
                     "Home" -> !state.queryActive
@@ -792,6 +793,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             }
             }
             }
+        }
         }
         if (!searchKeyboardVisible) BottomPill(selected = if (settingsOpen) "Settings" else if (savedOpen) "Library" else "Home",
             motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(),
@@ -1121,7 +1123,7 @@ private fun DockOrbControl(orb: DockOrb, actionsExpanded: Boolean, orbOnLeft: Bo
 }
 
 @Composable
-private fun DockSymbol(icon: Int, description: String?, tint: Color, outline: Color?, adaptiveBackdrop: DockBackdrop? = null, observeSourceChanges: Boolean = false) {
+private fun DockSymbol(icon: Int, description: String?, tint: Color, outline: Color?, adaptiveBackdrop: DockBackdrop? = null, observeSourceChanges: Boolean = true) {
     if (adaptiveBackdrop != null && Build.VERSION.SDK_INT >= 33) {
         AdaptiveDockIcon(icon, description, tint, adaptiveBackdrop, observeSourceChanges)
         return
@@ -1323,7 +1325,7 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(when (libraryFilter) { "Liked" -> "No liked wallpapers yet. Tap the heart to keep one here."; "Downloaded" -> "Downloaded wallpapers from your selected folder will appear here."; else -> "Your liked and downloaded wallpapers will appear here." })
                 }
-            } else LibraryWallpaperGrid(visibleEntries, settings, filters, privacy, allowNsfw, navigationBottom, onOpen = ::openEntry)
+            } else LibraryWallpaperGrid(visibleEntries, settings, filters, privacy, allowNsfw, navigationBottom, libraryFilter, onOpen = ::openEntry)
     }
 }
 
@@ -1425,13 +1427,13 @@ internal fun UnknownRatingDialog(name: String, wallpaperId: String?, unknown: Bo
 
 @Composable
 private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
-    navigationBottom: androidx.compose.ui.unit.Dp, onOpen: (LibraryEntry) -> Unit) {
+    navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpen: (LibraryEntry) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = if (maxWidth < 600.dp) settings.columns else maxOf(settings.columns, (maxWidth.value / 160f).toInt()).coerceAtMost(6)
         LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(columns), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 100.dp + navigationBottom),
             horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
             items(entries, key = { it.key }) { entry ->
-                LibraryWallpaperTile(entry, settings, filters, privacy, allowNsfw, onClick = { onOpen(entry) })
+                LibraryWallpaperTile(entry, settings, filters, privacy, allowNsfw, libraryFilter, onClick = { onOpen(entry) })
             }
         }
     }
@@ -1439,7 +1441,7 @@ private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSetti
 
 @Composable
 private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
-    onClick: () -> Unit) {
+    libraryFilter: String, onClick: () -> Unit) {
     val haptics = rememberChromoraHaptics()
     val wallpaper = entry.wallpaper
     val purity = entry.purity
@@ -1461,10 +1463,7 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
             if (purity == Purity.SKETCHY || purity == Purity.NSFW || purity == Purity.UNKNOWN) {
                 Box(Modifier.matchParentSize().border(2.dp, rating.outline, RoundedCornerShape(settings.corners.dp)))
             }
-            Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (entry.liked) LibraryBadge("Liked", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                if (entry.download != null) LibraryBadge("Downloaded", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-            }
+            LibraryStatusBadges(entry.liked, entry.download != null, libraryFilter, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (settings.showPurityBadges && purity != Purity.SFW) {
                 Surface(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp), color = rating.background,
                     contentColor = rating.foreground, shape = CircleShape) {
@@ -1476,9 +1475,17 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
 }
 
 @Composable
-private fun LibraryBadge(label: String, color: Color, contentColor: Color) {
+internal fun LibraryStatusBadges(liked: Boolean, downloaded: Boolean, libraryFilter: String, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (liked && libraryFilter != "Liked") LibraryBadge(R.drawable.ic_favorite, "Liked", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        if (downloaded && libraryFilter != "Downloaded") LibraryBadge(R.drawable.ic_download, "Downloaded", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+    }
+}
+
+@Composable
+private fun LibraryBadge(icon: Int, label: String, color: Color, contentColor: Color) {
     Surface(color = color, contentColor = contentColor, shape = CircleShape) {
-        Text(label, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.padding(5.dp).size(16.dp))
     }
 }
 

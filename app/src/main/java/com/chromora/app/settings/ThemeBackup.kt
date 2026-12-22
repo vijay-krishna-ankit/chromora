@@ -8,7 +8,7 @@ data class ThemeBackup(
     val spacing: Int, val crop: Boolean, val fontScale: Int, val motion: String,
     val customHue: Int, val customPoints: List<Int> = emptyList(),
     val gradientPoints: List<ThemePoint> = emptyList(), val customThemeStyle: CustomThemeStyle = CustomThemeStyle(),
-    val dockGlassStyle: String = "Glass", val dockFrost: Int = 0, val dockRefraction: Int = 50
+    val dockGlassStyle: String = "Glass", val dockFrost: Int = DEFAULT_DOCK_FROST, val dockRefraction: Int = 50
 ) {
     fun validate() {
         require(appearance in SettingsRepository.appearances && palette in SettingsRepository.palettes)
