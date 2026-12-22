@@ -189,11 +189,11 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 Remote favorites and collections writes are not provided by the documented API. Production readiness also requires device testing, current policy review and asset licensing review.
 
-Documentation: The README includes emulator screenshots of Home, Search & filters, Settings and Appearance (Home wallpaper artwork is replaced with placeholders); build and release instructions are in `docs/BUILDING.md`. These screenshots do not replace pending Play listing or device verification.
+Documentation: The README includes current debug-build emulator screenshots of Search & filters, Settings and Appearance; build and release instructions are in `docs/BUILDING.md`. The website still uses the older placeholder Home screenshot. These screenshots do not replace pending Play listing or physical-device verification.
 
 ## First-release follow-up
 
-- Current app version: 0.1.3 (version code 4). The release workflow automatically increments the patch and version code for each release.
+- Current app version: 0.1.11 (version code 12). The release workflow automatically increments the patch and version code for each release.
 
 - Shared `https://wallhaven.cc/w/{id}` links route into the in-app viewer. Links use a strict host/path/ID check; Android domain verification is not claimed because Chromora does not control Wallhaven's asset-links file.
 - Offline Home keeps up to 60 recently loaded SFW results for the current default filter key and uses that snapshot when initial loading or refreshing fails. Coil's image cache remains separate and size-bounded; offline image availability depends on what Coil has retained.

@@ -3,6 +3,7 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Updated README implementation notes and website link, and refreshed emulator screenshots of Search, Settings and Appearance.
 - Redesigned all six alternate launcher marks with distinct theme-specific silhouettes and matched them across launcher icons, previews and splash screens.
 - Refined the Cyberpunk and Holo marks with neon paneling and smooth iridescent layers.
 - Aligned the alternate adaptive launcher marks with the default icon's visual center.
