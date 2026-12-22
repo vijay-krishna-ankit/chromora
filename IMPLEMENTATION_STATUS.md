@@ -189,7 +189,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 Remote favorites and collections writes are not provided by the documented API. Production readiness also requires device testing, current policy review and asset licensing review.
 
-Documentation: The README includes current debug-build emulator screenshots of Search & filters, Settings and Appearance; build and release instructions are in `docs/BUILDING.md`. The website still uses the older placeholder Home screenshot. These screenshots do not replace pending Play listing or physical-device verification.
+Documentation: The README and website include current debug-build emulator screenshots of Search & filters, Settings and Appearance; build and release instructions are in `docs/BUILDING.md`. These screenshots do not replace pending Play listing or physical-device verification.
 
 ## First-release follow-up
 

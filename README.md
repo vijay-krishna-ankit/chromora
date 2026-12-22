@@ -4,6 +4,10 @@
 
 [Visit the Chromora website](https://vijay-krishna-ankit.github.io/chromora/)
 
+[![Android debug build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml?query=branch%3Amain)
+[![Android release build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml?query=branch%3Amain)
+[![GitHub Pages deployment on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml?query=branch%3Amain)
+
 Chromora is an Android app for discovering and enjoying wallpapers from [Wallhaven](https://wallhaven.cc/). Browse the latest images, make them your own, and keep your favorites close at hand. The app is in early development; see [implementation status](IMPLEMENTATION_STATUS.md) for outstanding work and device checks.
 
 ## At a glance
