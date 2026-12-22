@@ -2,7 +2,13 @@
 
 # Chromora
 
-Chromora is an Android app for discovering and enjoying wallpapers from [Wallhaven](https://wallhaven.cc/). Browse the latest images, make them your own, and keep your favorites close at hand. The app is in early development.
+[Visit the Chromora website](https://vijay-krishna-ankit.github.io/chromora/)
+
+[![Android debug build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml?query=branch%3Amain)
+[![Android release build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml?query=branch%3Amain)
+[![GitHub Pages deployment on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml?query=branch%3Amain)
+
+Chromora is an Android app for discovering and enjoying wallpapers from [Wallhaven](https://wallhaven.cc/). Browse the latest images, make them your own, and keep your favorites close at hand. The app is in early development; see [implementation status](IMPLEMENTATION_STATUS.md) for outstanding work and device checks.
 
 ## At a glance
 
@@ -11,7 +17,7 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Library orb:** Tap to choose All, Liked or Downloaded, or to refresh downloads. The current view appears beneath the Library title.
 - **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
 - **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
-- **Image rating:** Use the shield in the viewer to review the local content rating; unknown ratings show a warning.
+- **Image rating:** For saved or downloaded images, use the viewer's rating control to review the local content rating; unknown ratings show a warning.
 - **Local image viewer:** Images without a Wallhaven ID use the same info control and options menu, with Set and Share available where permitted.
 - **Dock position:** Choose a leading or trailing context orb in Settings → Feed layout; the position follows the language direction.
 - **Compact navigation:** The circular selection and dock adapt as the context orb merges away on pages without an action.
@@ -30,12 +36,12 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; carousels give the selected option extra space.
 - **Settings groups:** Account, privacy, appearance, storage, experimental and About pages group related controls into clearly labeled sections.
 - **Settings feedback:** The overview summarizes key choices, Glass sliders preview as you drag, and cache usage is shown against the active limit.
-- **About:** The Links & support card includes Chromora's dancing cat.
+- **About:** Chromora's dancing cat appears in Links & support, or beside the launcher icon choices after those are unlocked.
 - **Feed layout:** Preview the grid and choose columns, corner rounding, spacing and fit directly; motion and dock position have their own groups.
 - **Theme actions:** Export, import or reset appearance and feed layout settings together in Appearance.
 - **Text size:** Adjust app text from 90% to 120% in 5% steps in Appearance.
 - **Custom colors:** Choose one, two or three points on a segmented harmony ring; the popup itself responds as you edit. Wheel artwork and background textures are cached to keep dragging responsive. Light, dark and AMOLED modes are available in the editor. AMOLED uses a black background and a single color point.
-- **Grid layout:** Use looping carousels to adjust thumbnail fit, corners, spacing, column count and the go-to-top animation in Feed layout.
+- **Grid layout:** Adjust thumbnail fit, corners, spacing, column count and the go-to-top animation in Feed layout.
 - **Settings at a glance:** Each settings category has a distinct icon color that adapts to light and dark themes and appears on its page.
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
 - **Compose the crop:** The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
@@ -44,45 +50,41 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
 - **Storage choices:** Use carousels to choose the cache limit and wallpaper preloading behavior.
-- **Personalize the launcher:** Choose adaptive icon styles with centered, distinct layered marks, including neon Cyberpunk, flowing Aurora and iridescent Holo designs, with matching loading screens and animations.
+- **Personalize the launcher:** After unlocking the alternate icons, choose adaptive icon styles with centered, distinct layered marks, including neon Cyberpunk, flowing Aurora and iridescent Holo designs, with matching loading screens and animations.
 - Unknown-rated images remain hidden in the viewer until their rating is known.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
-- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Use the viewer's rating icon to review or change a local rating, or optionally verify the original; unknown ratings show an animated warning.
+- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Use the viewer's rating icon to review or change a local rating. Eligible filename-rated downloads can be checked against the original Wallhaven file; unknown ratings show an animated warning.
+- **Search limitations:** Tag lookup is unavailable because Wallhaven has no documented tag-search API; use text search instead. Tags with an ID in wallpaper details can be used to search.
+- **Content protection:** Unknown-rated thumbnails are blurred by default and unknown downloads are blocked. NSFW requires a verified API key.
+- **Local data:** Wallhaven does not document remote favorite or collection writes. The Library shows local Likes and downloads.
 
 There’s also a nice surprise waiting for curious explorers. ✨
 
-To report a problem, use **Settings → About Chromora → Report a bug** or open [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
-
 ## Screenshots
 
-Captured on an Android emulator. The Home image has been edited to replace third-party wallpaper artwork with placeholders.
+Screenshots captured from the current debug build on an Android emulator.
 
-| Home | Search and filters |
-| --- | --- |
-| ![Home feed with wallpaper placeholders](docs/screenshots/home.png) | ![Search and filters](docs/screenshots/filters.png) |
-
-| Settings | Appearance |
-| --- | --- |
-| ![Settings categories](docs/screenshots/settings.png) | ![Appearance settings](docs/screenshots/appearance.png) |
+| Search and filters | Settings | Appearance |
+| --- | --- | --- |
+| ![Search and filters](docs/screenshots/filters.png) | ![Settings categories](docs/screenshots/settings.png) | ![Appearance settings](docs/screenshots/appearance.png) |
 
 ## Getting started
 
 1. Open the project in Android Studio and let Gradle sync.
-2. Install Android SDK Platform 37 and use JDK 17 or newer (Android Studio’s bundled JDK works).
+2. Install Android SDK Platform 37 and use JDK 17 or newer (Android Studio's bundled JDK works).
 3. Run the `app` configuration on an Android 12 (API 31) or newer device or emulator.
 
 The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
 
-Pull requests run all configured app unit tests with `./gradlew :app:test` (currently the debug variant).
-
-Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
+Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). See [building and releasing](docs/BUILDING.md) for signing and release details. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
 
 ## Project documentation
 
-- [GitHub Pages site](docs/index.html) — the project landing page; its workflow uploads and publishes the `docs` directory from `main` in separate jobs.
-- [Repository social preview](docs/social-preview.png) — upload under GitHub repository Settings → Social preview.
-- [Building and releasing](docs/BUILDING.md) — APKs, signing and GitHub Actions.
-- [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, known limitations and outstanding device checks.
+- [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, limitations and outstanding device checks.
 - [Changelog](CHANGELOG.md) — changes by release.
+- [Project website source](docs/index.html) — published from the `docs` directory on `main`.
+- [Repository social preview](docs/social-preview.png) — upload under GitHub repository Settings → Social preview.
+
+Report a problem through **Settings → About Chromora → Report a bug** or [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
 
 Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).

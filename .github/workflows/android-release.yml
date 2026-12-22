@@ -2,8 +2,24 @@ name: Android Release APK
 
 on:
   workflow_dispatch:
+    inputs:
+      phase:
+        description: Build a candidate or publish a reviewed candidate
+        type: choice
+        options: [candidate, publish]
+        required: true
+      candidate_run_id:
+        description: Candidate workflow run ID (required for publish)
+        type: string
+        required: false
+      scan_reviewed:
+        description: I scanned and reviewed the exact candidate APK
+        type: boolean
+        default: false
+        required: true
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -11,18 +27,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish signed release APK
+  candidate:
+    if: inputs.phase == 'candidate'
+    name: Build signed release candidate
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Require the main branch
+      - name: Require main
         if: github.ref != 'refs/heads/main'
         run: |
-          echo "Run this release workflow from main so the version commit and release tag use the canonical branch." >&2
+          echo "Run the release workflow from main." >&2
           exit 1
+
+      - name: Check out source
+        uses: actions/checkout@v7
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -55,7 +72,7 @@ jobs:
           test -s "$RUNNER_TEMP/chromora-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/chromora-release.jks" >> "$GITHUB_ENV"
 
-      - name: Increment patch version and build number
+      - name: Prepare next version
         id: version
         run: |
           python3 - <<'PY'
@@ -63,26 +80,22 @@ jobs:
           import re
           from pathlib import Path
 
-          path = Path("app/build.gradle.kts")
-          text = path.read_text(encoding="utf-8")
+          path = Path('app/build.gradle.kts')
+          text = path.read_text(encoding='utf-8')
           version_pattern = re.compile(r'(?m)^(\s*versionName\s*=\s*")(\d+)\.(\d+)\.(\d+)("\s*)$')
           code_pattern = re.compile(r'(?m)^(\s*versionCode\s*=\s*)(\d+)(\s*)$')
           version_match = version_pattern.search(text)
           code_match = code_pattern.search(text)
           if not version_match or not code_match:
-              raise SystemExit("Could not find numeric versionName/versionCode in app/build.gradle.kts")
-
+              raise SystemExit('Could not find numeric versionName/versionCode')
           major, minor, patch = map(int, version_match.group(2, 3, 4))
-          version = f"{major}.{minor}.{patch + 1}"
+          version = f'{major}.{minor}.{patch + 1}'
           code = int(code_match.group(2)) + 1
           text = version_pattern.sub(lambda m: f'{m.group(1)}{version}{m.group(5)}', text, count=1)
           text = code_pattern.sub(lambda m: f'{m.group(1)}{code}{m.group(3)}', text, count=1)
-          path.write_text(text, encoding="utf-8")
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"version={version}\n")
-              output.write(f"version_code={code}\n")
-              output.write(f"tag=v{version}\n")
+          path.write_text(text, encoding='utf-8')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'version={version}\n')
           PY
 
       - name: Build signed release APK
@@ -92,36 +105,111 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Verify APK signature
+      - name: Verify and package candidate
         env:
-          APK: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
-        run: |
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK"
-
-      - name: Commit version, create tag, and publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
-          APK: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
+          SOURCE_SHA: ${{ github.sha }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/build.gradle.kts
-          git commit -m "chore(release): v$VERSION"
-          git tag -a "$TAG" -m "Chromora $VERSION"
-          git push --atomic origin HEAD:main "$TAG"
-          gh release create "$TAG" "$APK" \
-            --title "Chromora $VERSION" \
-            --generate-notes
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/Chromora-${VERSION}-release.apk"
+          test -s "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          mkdir candidate
+          cp "$apk" candidate/
+          cp app/build.gradle.kts candidate/build.gradle.kts
+          printf '%s\n' "$SOURCE_SHA" > candidate/source-sha.txt
+          printf '%s\n' "$VERSION" > candidate/version.txt
+          (cd candidate && sha256sum "Chromora-${VERSION}-release.apk" build.gradle.kts source-sha.txt version.txt > SHA256SUMS)
+          echo "Candidate SHA-256:" >> "$GITHUB_STEP_SUMMARY"
+          (cd candidate && head -n 1 SHA256SUMS) >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the release-candidate artifact, scan and review its APK, then run the publish phase with this run ID: $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload release APK to workflow artifacts
+      - name: Upload release candidate
         uses: actions/upload-artifact@v6
         with:
-          name: Chromora-${{ steps.version.outputs.version }}-release
-          path: app/build/outputs/apk/release/Chromora-${{ steps.version.outputs.version }}-release.apk
+          name: release-candidate
+          path: candidate/
           if-no-files-found: error
           retention-days: 90
+
+  publish:
+    if: inputs.phase == 'publish'
+    name: Publish reviewed release candidate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate request and candidate run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ inputs.candidate_run_id }}
+          SCAN_REVIEWED: ${{ inputs.scan_reviewed }}
+          CURRENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$CURRENT_REF" == refs/heads/main ]] || { echo "Run the release workflow from main." >&2; exit 1; }
+          [[ "$SCAN_REVIEWED" == true ]] || { echo "Scan and review the candidate before publishing." >&2; exit 1; }
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Enter a numeric candidate run ID." >&2; exit 1; }
+          gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/candidate-run.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'candidate-run.json').read_text())
+          if (run['path'] != '.github/workflows/android-release.yml' or run['event'] != 'workflow_dispatch'
+                  or run['head_branch'] != 'main' or run['status'] != 'completed' or run['conclusion'] != 'success'):
+              raise SystemExit('Candidate must be a successful manually dispatched release workflow run on main.')
+          (Path(os.environ['RUNNER_TEMP']) / 'candidate-head.txt').write_text(run['head_sha'] + '\n')
+          PY
+
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Download candidate from reviewed run
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: candidate
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate candidate and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_sha="$(cat candidate/source-sha.txt)"
+          version="$(cat candidate/version.txt)"
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid candidate metadata." >&2; exit 1; }
+          [[ "$source_sha" == "$(cat "$RUNNER_TEMP/candidate-head.txt")" && "$source_sha" == "$(git rev-parse HEAD)" ]] || { echo "main changed since this candidate was built; build and review a new candidate." >&2; exit 1; }
+          (cd candidate && sha256sum --check SHA256SUMS)
+          apk="candidate/Chromora-${version}-release.apk"
+          test -s "$apk"
+          # Only the version fields may differ from the checked-out build file.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          before = Path('app/build.gradle.kts').read_text(encoding='utf-8')
+          after = Path('candidate/build.gradle.kts').read_text(encoding='utf-8')
+          version = Path('candidate/version.txt').read_text().strip()
+          pattern = r'(?m)^(\s*versionName\s*=\s*")(\d+)\.(\d+)\.(\d+)("\s*)$'
+          code_pattern = r'(?m)^(\s*versionCode\s*=\s*)(\d+)(\s*)$'
+          vm, cm = re.search(pattern, before), re.search(code_pattern, before)
+          if not vm or not cm:
+              raise SystemExit('Version fields missing from main.')
+          expected_version = f'{vm.group(2)}.{vm.group(3)}.{int(vm.group(4)) + 1}'
+          expected = re.sub(pattern, lambda m: f'{m.group(1)}{expected_version}{m.group(5)}', before, count=1)
+          expected = re.sub(code_pattern, lambda m: f'{m.group(1)}{int(m.group(2)) + 1}{m.group(3)}', expected, count=1)
+          if version != expected_version or after != expected:
+              raise SystemExit('Candidate version or build file differs from the expected increment.')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp candidate/build.gradle.kts app/build.gradle.kts
+          git add app/build.gradle.kts
+          git commit -m "chore(release): v$version"
+          git tag -a "v$version" -m "Chromora $version"
+          git push --atomic origin HEAD:main "v$version"
+          gh release create "v$version" "$apk" --title "Chromora $version" --generate-notes

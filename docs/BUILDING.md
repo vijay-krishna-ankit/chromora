@@ -10,7 +10,13 @@ For a release APK, use **Build > Generate Signed Bundle / APK**, select **APK**,
 
 The **Android Debug APK** workflow builds on every push to `main`. It can also be started manually from any branch: open **Actions → Android Debug APK → Run workflow**, choose the branch, and download the `Chromora-debug-...` artifact from the completed run. Artifacts are retained for 30 days.
 
-The **Android Release APK** workflow is manually started from `main` using **Actions → Android Release APK → Run workflow**. It increments the patch in `versionName` and increments `versionCode`, builds and verifies a signed APK, commits the version bump, tags the commit (`v<version>`), and publishes the APK as a GitHub Release asset. It also uploads a 90-day workflow artifact. The workflow does not run until signing secrets have been configured.
+The **Android Release APK** workflow has two manual phases, both started from `main` using **Actions → Android Release APK → Run workflow**:
+
+1. Select **candidate**. The workflow increments the patch and version code in its checkout, builds and verifies the signed APK, and uploads a `release-candidate` artifact retained for 90 days. It does not publish or change `main`. Note the run ID and APK SHA-256 from the run summary.
+2. Download the artifact, check the APK's SHA-256 against the run summary, and install that exact APK on a test device. Accept the Play Protect scan if prompted and review its result and the app. Scanning the candidate may make Google aware of it, but does not guarantee that other devices or later releases will avoid a prompt.
+3. Run the workflow again with **publish**, the candidate run ID, and **I scanned and reviewed the exact candidate APK** checked. The workflow retrieves that run's artifact, validates its checksum and version, requires `main` to remain at the candidate's source commit, and publishes the same APK without rebuilding it. It commits the version bump and creates the `v<version>` tag and GitHub Release. If `main` has advanced, build and review a new candidate.
+
+The candidate build requires the signing secrets below. The publish phase requires Actions read and repository contents write permissions. If publication fails after the version commit and tag have already been pushed, inspect the run and create or repair the GitHub Release using the same reviewed APK; do not start a new candidate for that version without first resolving the existing tag.
 
 Create one release keystore and keep a secure backup. Add these repository secrets under **Settings → Secrets and variables → Actions**:
 

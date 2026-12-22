@@ -2,6 +2,8 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Signed releases use separate candidate and publish phases, allowing the exact candidate APK to be scanned before publication. The publish phase checks the candidate run, checksum, version and source commit; GitHub Actions and Play Protect behavior require a live release check. A scan does not guarantee future prompts will disappear.
+
 - Adaptive dock: Home, Library and Settings use a compact icon-only capsule and springing selection, with contextual bridged orbs. Wallpaper-backed glass, viewer integration and contextual actions are implemented; device visual, accessibility and performance checks remain pending.
 
 - Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
@@ -189,11 +191,11 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 Remote favorites and collections writes are not provided by the documented API. Production readiness also requires device testing, current policy review and asset licensing review.
 
-Documentation: The README includes emulator screenshots of Home, Search & filters, Settings and Appearance (Home wallpaper artwork is replaced with placeholders); build and release instructions are in `docs/BUILDING.md`. These screenshots do not replace pending Play listing or device verification.
+Documentation: The README and website include current debug-build emulator screenshots of Search & filters, Settings and Appearance; build and release instructions are in `docs/BUILDING.md`. These screenshots do not replace pending Play listing or physical-device verification.
 
 ## First-release follow-up
 
-- Current app version: 0.1.3 (version code 4). The release workflow automatically increments the patch and version code for each release.
+- Current app version: 0.1.11 (version code 12). The release workflow automatically increments the patch and version code for each release.
 
 - Shared `https://wallhaven.cc/w/{id}` links route into the in-app viewer. Links use a strict host/path/ID check; Android domain verification is not claimed because Chromora does not control Wallhaven's asset-links file.
 - Offline Home keeps up to 60 recently loaded SFW results for the current default filter key and uses that snapshot when initial loading or refreshing fails. Coil's image cache remains separate and size-bounded; offline image availability depends on what Coil has retained.
