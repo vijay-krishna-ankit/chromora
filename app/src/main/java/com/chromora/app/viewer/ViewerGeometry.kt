@@ -30,3 +30,13 @@ fun panLimits(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int
 
 fun horizontalPanLimit(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int): Float =
     panLimits(viewWidth, viewHeight, imageWidth, imageHeight, fitHeight = true, zoom = 1f).x
+
+fun heightFitRatio(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight: Int): Float {
+    if (viewWidth <= 0 || viewHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return 1f
+    val heightScale = viewHeight.toFloat() / imageHeight
+    return heightScale / min(viewWidth.toFloat() / imageWidth, heightScale)
+}
+
+/** Keep the image point under the gesture centroid fixed, within the pan bounds. */
+fun anchoredPan(pan: Float, centroid: Float, center: Float, movement: Float, scaleChange: Float, limit: Float): Float =
+    (pan * scaleChange + (centroid - center) * (1f - scaleChange) + movement).coerceIn(-limit, limit)

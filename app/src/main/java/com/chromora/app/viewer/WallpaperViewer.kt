@@ -28,6 +28,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.res.painterResource
 import com.chromora.app.R
 import com.chromora.app.rememberChromoraHaptics
@@ -268,7 +270,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     val original = trustedOriginalUrl(detail.originalUrl)
                     val imageSource: Any? = savedUri ?: original
                     Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { previewSize = it }
-                        .pointerInput(id, index, state.downloading, preparingApply, items.size, fitHeight, previewSize, detail.wallpaper.width, detail.wallpaper.height) {
+                        .pointerInput(id, index, state.downloading, preparingApply, items.size, previewSize, detail.wallpaper.width, detail.wallpaper.height) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 var swipe = 0f
@@ -280,12 +282,21 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                     val movement = event.calculatePan()
                                     if (multiTouch || fitHeight || zoom > 1.001f) {
                                         if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
-                                        val maxZoom = viewerMaxZoom(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height, fitHeight)
-                                        val updatedZoom = if (pressed >= 2) (zoom * event.calculateZoom()).coerceIn(1f, maxZoom) else zoom
+                                        val fitRatio = heightFitRatio(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height)
+                                        val oldScale = zoom * if (fitHeight) fitRatio else 1f
+                                        val zoomChange = if (pressed >= 2) event.calculateZoom() else 1f
+                                        val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height, false)
+                                        val newScale = (oldScale * zoomChange).coerceIn(1f, maxScale)
+                                        if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) fitHeight = false
+                                        val updatedZoom = newScale / if (fitHeight) fitRatio else 1f
                                         zoom = updatedZoom
                                         val bounds = limitsFor(updatedZoom)
-                                        panX = (panX + movement.x).coerceIn(-bounds.x, bounds.x)
-                                        panY = (panY + movement.y).coerceIn(-bounds.y, bounds.y)
+                                        val centroid = event.calculateCentroid(useCurrent = false)
+                                        val scaleChange = newScale / oldScale
+                                        if (centroid.isSpecified) {
+                                            panX = anchoredPan(panX, centroid.x, previewSize.width / 2f, movement.x, scaleChange, bounds.x)
+                                            panY = anchoredPan(panY, centroid.y, previewSize.height / 2f, movement.y, scaleChange, bounds.y)
+                                        }
                                     } else if (!navigating && !state.downloading && !preparingApply && viewerWidth > 0) {
                                         swipe += movement.x
                                         if (abs(swipe) > viewConfiguration.touchSlop) {

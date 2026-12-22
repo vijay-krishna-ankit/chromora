@@ -13,7 +13,7 @@ class ThemeBackupTest {
         assertEquals("Glass", ThemeBackupCodec.decode(old).dockGlassStyle)
         val custom = ThemeBackup.fromSettings(AppSettings(dockFrost = 25, dockRefraction = 80))
         assertEquals(custom, ThemeBackupCodec.decode(ThemeBackupCodec.encode(custom)))
-        val legacy = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace("\"dockGlassStyle\":\"Glass\"", "\"dockGlassStyle\":\"Frosted\"").replace(",\"dockFrost\":0", "").replace(",\"dockRefraction\":50", "")
+        val legacy = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace("\"dockGlassStyle\":\"Glass\"", "\"dockGlassStyle\":\"Frosted\"").replace(",\"dockFrost\":30", "").replace(",\"dockRefraction\":50", "")
         assertEquals(50, ThemeBackupCodec.decode(legacy).dockFrost)
         assertEquals("Glass", ThemeBackupCodec.decode(legacy).dockGlassStyle)
     }

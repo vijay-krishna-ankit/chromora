@@ -16,12 +16,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.chromora.app.data.PrivacyOptions
 import com.chromora.app.data.Purity
 import com.chromora.app.privacy.ProtectedImageGate
+import com.chromora.app.settings.resolveThemeSurfaces
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -190,5 +195,45 @@ class DockBackdropTest {
         rule.runOnIdle { background = Color.Black }
         val dark = extremes()
         assertTrue("Expected a light icon on a dark background: $dark", dark.second > 0.85f)
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 33) fun navigationIconsFollowContentAndTheUnderlyingPageBackground() {
+        var showImageContent by mutableStateOf(true)
+        var appearance by mutableStateOf("Light")
+        rule.setContent {
+            val layer = rememberGraphicsLayer()
+            val backdrop = remember(layer) { DockBackdrop(layer) }
+            val context = LocalContext.current
+            val base = if (appearance == "Light") dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
+            val scheme = resolveThemeSurfaces(base, appearance)
+            MaterialTheme(colorScheme = scheme) {
+                Box(Modifier.size(300.dp, 160.dp)) {
+                    Box(Modifier.fillMaxSize().dockBackdropSource(backdrop).background(scheme.background)) {
+                        Box(Modifier.fillMaxSize().background(if (!showImageContent) Color.Transparent else if (appearance == "Light") Color.Black else Color.White))
+                    }
+                    BottomPill(selected = "Home", onHome = {}, onLibrary = {}, onSettings = {},
+                        modifier = Modifier.align(Alignment.BottomCenter), motionEnabled = false,
+                        orb = DockOrb("Search", R.drawable.ic_search, {}, emptyList()), orbSelected = true,
+                        backdrop = backdrop, frost = 30, refraction = 50)
+                }
+            }
+        }
+        fun iconBrightness(): Pair<Float, Float> {
+            val image = rule.onNodeWithContentDescription("Home").captureToImage().toPixelMap()
+            val values = (0 until image.width).flatMap { x -> (0 until image.height).map { y ->
+                val c = image[x, y]; (c.red + c.green + c.blue) / 3f
+            } }
+            return values.min() to values.max()
+        }
+        for (mode in listOf("Light", "Dark", "AMOLED")) {
+            rule.runOnIdle { appearance = mode; showImageContent = true }
+            val content = iconBrightness()
+            if (mode == "Light") assertTrue("$mode: expected a light icon over dark content: $content", content.second > 0.8f)
+            else assertTrue("$mode: expected a dark icon over light content: $content", content.first < 0.4f)
+            rule.runOnIdle { showImageContent = false }
+            val page = iconBrightness()
+            if (mode == "Light") assertTrue("$mode: expected a dark icon over the page: $page", page.first < 0.4f)
+            else assertTrue("$mode: expected a light icon over the page: $page", page.second > 0.8f)
+        }
     }
 }

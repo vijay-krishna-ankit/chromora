@@ -16,8 +16,8 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Dock position:** Choose a leading or trailing context orb in Settings → Feed layout; the position follows the language direction.
 - **Compact navigation:** The circular selection and dock adapt as the context orb merges away on pages without an action.
 - **Accessible dock:** Main destinations and the context orb have 48 dp touch targets, and the orb position follows the layout direction.
-- **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders; the defaults preserve the clear glass look. Refraction requires Android 13 or later.
-- **Glass icons:** On supported devices, inactive dock and radial icons adapt to the brightness behind them; other devices use the theme's icon color.
+- **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders, with Frost set to 30 by default. Refraction requires Android 13 or later.
+- **Glass icons:** On supported devices, inactive dock and radial icons adapt to the brightness of the page and content behind them; other devices use the theme's icon color.
 - **Context actions:** Radial actions emerge from the orb and match the dock's Glass or Solid style and effects. Tap the close orb, tap outside, or use Back to dismiss; reduced motion uses an immediate transition.
 - **Search selection:** The dock highlights the context orb while Search & filters or text search results are open; filter-only results select Home.
 - **Refine a search:** Reopen Search & filters from results to keep the search text while adjusting filters, or use the field's clear button. Returning to Home ends the search.
@@ -40,11 +40,11 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
 - **Compose the crop:** The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
 - **Adaptive guides:** Composition lines adapt to light and dark parts of the wallpaper preview.
-- **Browse in the viewer:** Swipe between wallpapers with cached thumbnails and recent images for transitions, pinch to zoom up to 16× fit-to-height scale in either mode, and optionally preload neighbors.
-- **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Likes are stored on your device, not synced to Wallhaven.
+- **Browse in the viewer:** Swipe between wallpapers with cached thumbnails and recent images for transitions, pinch around a chosen point to zoom up to 16× fit-to-height scale, pinch out of double-tap fit-height, and optionally preload neighbors.
+- **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
 - **Storage choices:** Use carousels to choose the cache limit and wallpaper preloading behavior.
-- **Personalize the launcher:** Choose unlocked icon styles, including textured Cyberpunk and Aurora designs, with matching loading screens.
+- **Personalize the launcher:** Choose adaptive icon styles with centered, distinct layered marks, including neon Cyberpunk, flowing Aurora and iridescent Holo designs, with matching loading screens and animations.
 - Unknown-rated images remain hidden in the viewer until their rating is known.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
 - **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Use the viewer's rating icon to review or change a local rating, or optionally verify the original; unknown ratings show an animated warning.

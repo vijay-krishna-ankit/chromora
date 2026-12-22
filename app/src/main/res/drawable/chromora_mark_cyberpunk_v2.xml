@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A neon-lit stack of dark, cut-metal panels. -->
+    <group android:translateX="2" android:translateY="1.4">
+    <path android:fillColor="#00F6F1" android:pathData="M52,27 L64,30 C73,36 79,45 79,55 L76,67 L72,72 L71,56 C68,45 60,37 47,34 Z" />
+    <path android:fillColor="#132353" android:pathData="M52,30 L63,33 C72,39 76,46 76,56 L74,63 C69,48 60,40 48,36 Z" />
+    <path android:fillColor="#FF37CD" android:pathData="M43,33 L54,36 C65,41 72,52 73,63 L70,75 L66,72 C64,57 55,48 38,44 Z" />
+    <path android:fillColor="#311444" android:pathData="M43,36 L53,39 C63,44 69,53 70,63 L69,68 C63,55 54,48 40,45 Z" />
+    <path android:pathData="M35,40 C49,42 62,51 67,64 L68,75 L63,78 C57,66 45,58 28,60 L30,46 Z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="30" android:startY="43" android:endX="65" android:endY="76" android:startColor="#FCF250" android:centerColor="#FF8B18" android:endColor="#FF355C" android:type="linear" /></aapt:attr>
+    </path>
+    <path android:fillColor="#151732" android:pathData="M31,48 C45,47 57,55 64,66 L62,67 C53,57 43,54 30,55 Z" />
+    <path android:pathData="M28,58 C40,54 53,61 63,76 L56,74 C47,70 37,72 28,78 L24,74 L25,64 Z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="26" android:startY="61" android:endX="61" android:endY="77" android:startColor="#FF3A89" android:endColor="#D81CFF" android:type="linear" /></aapt:attr>
+    </path>
+    <path android:fillColor="#00F7F0" android:pathData="M30,62 L37,61 L39,62 L32,64 Z M54,33 L60,35 L62,37 L56,36 Z M65,68 L67,71 L67,74 L65,73 Z" />
+    <path android:fillColor="#FFF98A" android:pathData="M34,44 L39,45 L41,46 L34,46 Z" />
+    </group>
+</vector>
