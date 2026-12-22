@@ -2,6 +2,8 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- Signed releases use separate candidate and publish phases, allowing the exact candidate APK to be scanned before publication. The publish phase checks the candidate run, checksum, version and source commit; GitHub Actions and Play Protect behavior require a live release check. A scan does not guarantee future prompts will disappear.
+
 - Adaptive dock: Home, Library and Settings use a compact icon-only capsule and springing selection, with contextual bridged orbs. Wallpaper-backed glass, viewer integration and contextual actions are implemented; device visual, accessibility and performance checks remain pending.
 
 - Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
