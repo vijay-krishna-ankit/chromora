@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.chromora.app.FilterDialog
 import com.chromora.app.ActionButton
 import com.chromora.app.OptionDial
@@ -304,8 +303,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                         Text("App icon", style = MaterialTheme.typography.titleSmall)
                                         Text("Choose a launcher icon and matching Chromora splash and loading style.", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    AsyncImage(model = R.drawable.hapi_hapi_cat, contentDescription = "Hapi Hapi Hapi cat",
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(76.dp))
+                                    DancingCat(animate = settings.motion != "Off", modifier = Modifier.size(76.dp))
                                 }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SettingsRepository.appIconChoices.forEach { icon ->
@@ -353,12 +351,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             }
                             }
                             if (!settings.iconPackUnlocked) {
-                                AsyncImage(
-                                    model = R.drawable.hapi_hapi_cat,
-                                    contentDescription = "The transparent Hapi Hapi Hapi cat dancing",
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    modifier = Modifier.size(120.dp)
-                                )
+                                DancingCat(animate = settings.motion != "Off", modifier = Modifier.size(120.dp))
                             }
                             }
                             }

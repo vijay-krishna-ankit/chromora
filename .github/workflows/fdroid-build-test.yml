@@ -1,0 +1,77 @@
+name: F-Droid build test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fdroid-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Prepare F-Droid tools and temporary metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://gitlab.com/fdroid/fdroidserver.git "$RUNNER_TEMP/fdroidserver"
+          mkdir -p "$RUNNER_TEMP/fdroid-test/metadata"
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+
+          source = pathlib.Path('app/build.gradle.kts').read_text(encoding='utf-8')
+          name = re.search(r'(?m)^\s*versionName\s*=\s*"([0-9.]+)"', source)
+          code = re.search(r'(?m)^\s*versionCode\s*=\s*(\d+)', source)
+          if not name or not code:
+              raise SystemExit('Cannot read versionName and versionCode')
+          revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          output = pathlib.Path(os.environ['RUNNER_TEMP']) / 'fdroid-test/metadata/com.chromora.app.yml'
+          output.write_text(f'''Categories:
+            - Multimedia
+          License: Apache-2.0
+          SourceCode: https://github.com/vijay-krishna-ankit/chromora
+          IssueTracker: https://github.com/vijay-krishna-ankit/chromora/issues
+          RepoType: git
+          Repo: https://github.com/vijay-krishna-ankit/chromora.git
+          Builds:
+            - versionName: '{name.group(1)}'
+              versionCode: {code.group(1)}
+              commit: {revision}
+              subdir: app
+              gradle:
+                - 'yes'
+              scandelete:
+                - gradle/wrapper/gradle-wrapper.jar
+          AutoUpdateMode: None
+          UpdateCheckMode: None
+          CurrentVersion: '{name.group(1)}'
+          CurrentVersionCode: {code.group(1)}
+          ''', encoding='utf-8')
+          PY
+
+      - name: Run F-Droid build and scanner
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e ANDROID_HOME=/opt/android-sdk \
+            -v "$RUNNER_TEMP/fdroid-test:/build" \
+            -v "$RUNNER_TEMP/fdroidserver:/fdroidserver:ro" \
+            --workdir /build --entrypoint /bin/bash \
+            registry.gitlab.com/fdroid/fdroidserver:buildserver -lc \
+            'export PATH="/fdroidserver:$PATH" PYTHONPATH=/fdroidserver; fdroid build --test --verbose com.chromora.app'
+
+      - name: Upload F-Droid test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fdroid-build-test
+          path: |
+            ${{ runner.temp }}/fdroid-test/logs/
+            ${{ runner.temp }}/fdroid-test/tmp/*.apk
+          if-no-files-found: ignore

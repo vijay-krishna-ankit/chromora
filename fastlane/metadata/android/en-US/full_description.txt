@@ -1,0 +1,5 @@
+Browse, search and filter wallpapers from Wallhaven. Preview and position images before setting them as your home or lock screen wallpaper.
+
+Customize themes, layout and motion, and keep local likes and downloads in your library. Likes are stored on your device and are not synced to Wallhaven.
+
+An optional Wallhaven API key enables account-dependent content. The app connects to Wallhaven to discover wallpapers; an internet connection is needed for online browsing.

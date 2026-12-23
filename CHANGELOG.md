@@ -3,6 +3,13 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Added a manually dispatched F-Droid container build test and bundled the Chromora and Lexend license texts in the app; documented outstanding dependency notice checks.
+- Verified the bundled Lexend font against Google Fonts, recorded release dependency POM metadata and checked the local release APK signing state.
+- Reviewed cached license metadata for the resolved release runtime dependency graph and documented the remaining F-Droid checks.
+- Replaced the unlicensed cat GIF with an original motion-aware Compose animation and replaced the Home documentation image's wallpaper thumbnails with generated artwork.
+- Licensed Chromora's source under Apache-2.0 and documented the remaining F-Droid asset and dependency review.
+- Added F-Droid listing text and documented inclusion prerequisites and release signing considerations.
+- Added the supplied Home image to the README and website screenshot galleries.
 - Added a release workflow checkbox to publish a GitHub pre-release.
 - Restored the single-run signed release workflow after testing the separate candidate flow.
 - Added README badges for the main-branch debug and release builds and GitHub Pages deployment.
