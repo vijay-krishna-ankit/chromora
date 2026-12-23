@@ -2,6 +2,10 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- F-Droid listing text is prepared, Chromora's source is licensed under Apache-2.0, the bundled Lexend font matches Google Fonts, and an unsigned local release build succeeded. A preliminary runtime dependency inventory and an unrun F-Droid container test workflow are in place; remaining asset provenance, artifact and notice review, a new stable release, F-Droid build and policy review remain pending; see `docs/FDROID_REVIEW.md`.
+
+- The README and website include an AI-edited Home illustration alongside emulator screenshots of Search, Settings and Appearance; the Home illustration may differ from the app interface.
+
 - The manually dispatched release workflow can mark a GitHub Release as a pre-release; both modes increment the patch and version code and commit the change to `main`. A live GitHub Actions verification remains pending.
 
 - Adaptive dock: Home, Library and Settings use a compact icon-only capsule and springing selection, with contextual bridged orbs. Wallpaper-backed glass, viewer integration and contextual actions are implemented; device visual, accessibility and performance checks remain pending.

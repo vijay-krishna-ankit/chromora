@@ -62,11 +62,11 @@ There’s also a nice surprise waiting for curious explorers. ✨
 
 ## Screenshots
 
-Screenshots captured from the current debug build on an Android emulator.
+Home is an edited illustration with generated wallpaper artwork; its interface may differ from the app. Search, Settings and Appearance were captured from a debug build on an Android emulator.
 
-| Search and filters | Settings | Appearance |
-| --- | --- | --- |
-| ![Search and filters](docs/screenshots/filters.png) | ![Settings categories](docs/screenshots/settings.png) | ![Appearance settings](docs/screenshots/appearance.png) |
+| Home | Search and filters | Settings | Appearance |
+| --- | --- | --- | --- |
+| ![Chromora Home wallpaper feed](docs/screenshots/home.png) | ![Search and filters](docs/screenshots/filters.png) | ![Settings categories](docs/screenshots/settings.png) | ![Appearance settings](docs/screenshots/appearance.png) |
 
 ## Getting started
 
@@ -82,9 +82,10 @@ Pull requests run the configured app unit tests with `./gradlew :app:test` (curr
 
 - [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, limitations and outstanding device checks.
 - [Changelog](CHANGELOG.md) — changes by release.
+- [F-Droid preparation](docs/BUILDING.md#f-droid-submission) — submission prerequisites and signing considerations.
 - [Project website source](docs/index.html) — published from the `docs` directory on `main`.
 - [Repository social preview](docs/social-preview.png) — upload under GitHub repository Settings → Social preview.
 
 Report a problem through **Settings → About Chromora → Report a bug** or [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
 
-Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).
+Chromora's own source code is licensed under the [Apache License 2.0](LICENSE). Third-party assets and dependencies have their own terms; see the [asset and dependency review](docs/FDROID_REVIEW.md). Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).
