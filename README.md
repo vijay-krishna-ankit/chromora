@@ -4,6 +4,9 @@
 
 [Visit the Chromora website](https://vijay-krishna-ankit.github.io/chromora/)
 
+<a href="https://github.com/vijay-krishna-ankit/chromora/releases/latest"><img src="docs/assets/badge-github.svg" alt="Get it on GitHub" width="200"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.chromora.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fvijay-krishna-ankit%2Fchromora%22%2C%22author%22%3A%22vijay-krishna-ankit%22%2C%22name%22%3A%22Chromora%22%7D"><img src="docs/assets/badge-obtainium.png" alt="Get it on Obtainium" width="200"></a>
+
 [![Android debug build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-build.yml?query=branch%3Amain)
 [![Android release build on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/android-release.yml?query=branch%3Amain)
 [![GitHub Pages deployment on main](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/vijay-krishna-ankit/chromora/actions/workflows/pages.yml?query=branch%3Amain)
