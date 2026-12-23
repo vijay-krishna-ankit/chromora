@@ -2,7 +2,7 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
-- F-Droid listing text is prepared, Chromora's source is licensed under Apache-2.0, the bundled Lexend font matches Google Fonts, and an unsigned local release build succeeded. A preliminary runtime dependency inventory and an unrun F-Droid container test workflow are in place; remaining asset provenance, artifact and notice review, a new stable release, F-Droid build and policy review remain pending; see `docs/FDROID_REVIEW.md`.
+- F-Droid listing text is prepared, Chromora's source is licensed under Apache-2.0, the bundled Lexend font matches Google Fonts, and an unsigned local release build succeeded. The first F-Droid container test stopped before scanning because Gradle was missing; the workflow now provides F-Droid's Gradle wrapper and needs another run. Remaining asset provenance, artifact and notice review, a new stable release, F-Droid build and policy review remain pending; see `docs/FDROID_REVIEW.md`.
 
 - The README and website include an AI-edited Home illustration alongside emulator screenshots of Search, Settings and Appearance; the Home illustration may differ from the app interface.
 
