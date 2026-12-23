@@ -20,6 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth=1 https://gitlab.com/fdroid/fdroidserver.git "$RUNNER_TEMP/fdroidserver"
+          git clone --depth=1 https://gitlab.com/fdroid/gradlew-fdroid.git "$RUNNER_TEMP/gradlew-fdroid"
           mkdir -p "$RUNNER_TEMP/fdroid-test/metadata"
           python3 - <<'PY'
           import os, pathlib, re, subprocess
@@ -62,9 +63,10 @@ jobs:
             -e HOME=/tmp -e ANDROID_HOME=/opt/android-sdk \
             -v "$RUNNER_TEMP/fdroid-test:/build" \
             -v "$RUNNER_TEMP/fdroidserver:/fdroidserver:ro" \
+            -v "$RUNNER_TEMP/gradlew-fdroid:/gradlew-fdroid:ro" \
             --workdir /build --entrypoint /bin/bash \
             registry.gitlab.com/fdroid/fdroidserver:buildserver -lc \
-            'export PATH="/fdroidserver:$PATH" PYTHONPATH=/fdroidserver; fdroid build --test --verbose com.chromora.app'
+            'set -e; export PATH="/gradlew-fdroid:/fdroidserver:$PATH" PYTHONPATH=/fdroidserver; command -v gradlew-fdroid; fdroid build --test --verbose com.chromora.app'
 
       - name: Upload F-Droid test logs
         if: always()
