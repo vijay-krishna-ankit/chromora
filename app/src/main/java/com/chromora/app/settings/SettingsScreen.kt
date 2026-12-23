@@ -50,6 +50,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -289,6 +295,19 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             }
                             Text("Chromora is a wallpaper discovery app built around Wallhaven. Browse a live feed, search and filter by your preferences, then preview images before downloading or setting them as wallpaper.", style = MaterialTheme.typography.bodyMedium)
                             Text("Your Likes and app preferences are stored locally on this device. Wallpaper listings and image content are provided by Wallhaven and their contributors.", style = MaterialTheme.typography.bodySmall)
+                            Text("Chromora is an independent app and is not affiliated with or endorsed by Wallhaven. Wallpapers are provided through Wallhaven and may be subject to rights held by their respective creators or other rights holders. Check the wallpaper's source and applicable license before sharing or reusing it.", style = MaterialTheme.typography.bodySmall)
+                            val contactLinkColor = MaterialTheme.colorScheme.primary
+                            Text(buildAnnotatedString {
+                                append("For copyright concerns about an image hosted on Wallhaven, see ")
+                                withLink(LinkAnnotation.Clickable("wallhaven-contact", TextLinkStyles(style = SpanStyle(color = contactLinkColor, textDecoration = TextDecoration.Underline))) {
+                                    runCatching {
+                                        val browser = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+                                            .setData(Uri.parse("https://wallhaven.cc/contact"))
+                                        context.startActivity(browser)
+                                    }.onFailure { Toast.makeText(context, "Couldn't open the browser", Toast.LENGTH_SHORT).show() }
+                                }) { append("Wallhaven's contact page") }
+                                append(".")
+                            }, style = MaterialTheme.typography.bodySmall)
                             Text(
                                 "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
                                 style = MaterialTheme.typography.labelMedium,
@@ -336,6 +355,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc"))) } }) { Text("Open Wallhaven") }
+                            ActionButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallhaven.cc/contact"))) } }) { Text("Wallhaven copyright contact") }
                             ActionButton(onClick = {
                                 runCatching {
                                     val browser = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)

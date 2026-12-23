@@ -10,13 +10,17 @@
 
 Chromora is an Android app for discovering and enjoying wallpapers from [Wallhaven](https://wallhaven.cc/). Browse the latest images, make them your own, and keep your favorites close at hand. The app is in early development; see [implementation status](IMPLEMENTATION_STATUS.md) for outstanding work and device checks.
 
+Chromora is an independent app and is not affiliated with or endorsed by Wallhaven. Wallpapers are provided through Wallhaven and may be subject to rights held by their respective creators or other rights holders. Check the wallpaper's source and applicable license before sharing or reusing it.
+
+For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's contact page](https://wallhaven.cc/contact), also linked from About Chromora in the app.
+
 ## At a glance
 
 - **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
 - **Floating dock:** Use the icon-only main navigation dock to switch pages; the floppy-disk icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
 - **Library orb:** Tap to choose All, Liked or Downloaded, or to refresh downloads. The current view appears beneath the Library title.
 - **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
-- **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
+- **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; Sketchy and NSFW labels appear beside the resolution, and a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
 - **Image rating:** For saved or downloaded images, use the viewer's rating control to review the local content rating; unknown ratings show a warning.
 - **Local image viewer:** Images without a Wallhaven ID use the same info control and options menu, with Set and Share available where permitted.
 - **Dock position:** Choose a leading or trailing context orb in Settings → Feed layout; the position follows the language direction.
@@ -36,7 +40,7 @@ Chromora is an Android app for discovering and enjoying wallpapers from [Wallhav
 - **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; carousels give the selected option extra space.
 - **Settings groups:** Account, privacy, appearance, storage, experimental and About pages group related controls into clearly labeled sections.
 - **Settings feedback:** The overview summarizes key choices, Glass sliders preview as you drag, and cache usage is shown against the active limit.
-- **About:** Chromora's dancing cat appears in Links & support, or beside the launcher icon choices after those are unlocked.
+- **About:** Chromora's orange dancing cat appears in Links & support, or beside the launcher icon choices after those are unlocked.
 - **Feed layout:** Preview the grid and choose columns, corner rounding, spacing and fit directly; motion and dock position have their own groups.
 - **Theme actions:** Export, import or reset appearance and feed layout settings together in Appearance.
 - **Text size:** Adjust app text from 90% to 120% in 5% steps in Appearance.
@@ -88,4 +92,4 @@ Pull requests run the configured app unit tests with `./gradlew :app:test` (curr
 
 Report a problem through **Settings → About Chromora → Report a bug** or [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
 
-Chromora's own source code is licensed under the [Apache License 2.0](LICENSE). Third-party assets and dependencies have their own terms; see the [asset and dependency review](docs/FDROID_REVIEW.md). Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).
+Chromora's own source code is licensed under the [Apache License 2.0](LICENSE). Third-party assets and dependencies have their own terms; see the [third-party notices](app/src/main/assets/licenses/THIRD-PARTY-NOTICES.txt) and [asset and dependency review](docs/FDROID_REVIEW.md). Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).

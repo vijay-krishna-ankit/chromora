@@ -2,7 +2,13 @@
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
-- F-Droid listing text is prepared, Chromora's source is licensed under Apache-2.0, the bundled Lexend font matches Google Fonts, and an unsigned local release build succeeded. The first F-Droid container test stopped before scanning because Gradle was missing; the workflow now provides F-Droid's Gradle wrapper and needs another run. Remaining asset provenance, artifact and notice review, a new stable release, F-Droid build and policy review remain pending; see `docs/FDROID_REVIEW.md`.
+- About uses an original orange dancing cat illustration, with motion disabled when the app's motion setting is off; device visual verification remains pending.
+
+- The viewer info bubble spaces the resolution from Sketchy and NSFW labels; device visual verification remains pending.
+
+- About, the README, website and F-Droid description state that Chromora is independent of Wallhaven, advise checking wallpaper rights before sharing or reuse, and link to Wallhaven's copyright contact page. The inline About link opens a browser; device verification remains pending.
+
+- F-Droid listing text is prepared, Chromora's source is Apache-2.0, the Lexend font matches Google Fonts, and the owner reports a successful F-Droid container test. Release artifacts and source JARs were inventoried; the previously missing sources were traced, and notices and license texts including MPL-2.0 and CC-BY-2.5 are bundled. The repackaged protobuf and Dagger artifacts have not been reproduced independently; a new stable release and F-Droid's own build and policy review remain pending; see `docs/FDROID_REVIEW.md`.
 
 - The README and website include an AI-edited Home illustration alongside emulator screenshots of Search, Settings and Appearance; the Home illustration may differ from the app interface.
 
