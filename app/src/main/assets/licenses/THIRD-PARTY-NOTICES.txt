@@ -1,0 +1,94 @@
+Third-party notices for the release runtime dependencies
+
+Chromora's source is licensed under Apache-2.0. The notices below are preserved from the indicated dependency artifacts and source files. Apache-2.0.txt, MPL-2.0.txt, CC-BY-2.5.txt and Lexend-OFL.txt are included alongside this file.
+
+JSR-305 3.0.2, javax.annotation.concurrent annotations
+Copyright (c) 2005 Brian Goetz. The source headers identify these annotations as released under the Creative Commons Attribution License 2.5: http://creativecommons.org/licenses/by/2.5. The original home is http://www.jcip.net. The source archive is https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2-sources.jar. The artifact's POM declares Apache-2.0; the source headers provide the additional terms above.
+
+javax.inject 1
+Copyright (C) 2009 The JSR-330 Expert Group. Licensed under Apache-2.0. Source: https://repo.maven.apache.org/maven2/javax/inject/javax.inject/1/javax.inject-1-sources.jar.
+
+AndroidX DataStore external protobuf 1.2.1 (BSD-3-Clause)
+The artifact identifies the license as BSD-3-Clause. Its upstream Protocol Buffers project states: Copyright 2008 Google Inc. All rights reserved. Source: https://github.com/protocolbuffers/protobuf/blob/v28.2/LICENSE
+
+Artifact license text:
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+OkHttp 4.12.0, Public Suffix List data (MPL-2.0)
+Source: https://publicsuffix.org/list/public_suffix_list.dat
+
+Artifact notice:
+Note that publicsuffixes.gz is compiled from The Public Suffix List:
+https://publicsuffix.org/list/public_suffix_list.dat
+
+It is subject to the terms of the Mozilla Public License, v. 2.0:
+https://mozilla.org/MPL/2.0/
+
+
+Jakarta Dependency Injection 2.0.1 (Apache-2.0)
+Artifact notice:
+# Notices for Eclipse Jakarta Dependency Injection
+
+This content is produced and maintained by the Eclipse Jakarta Dependency Injection project.
+
+* Project home: https://projects.eclipse.org/projects/cdi.batch
+
+## Trademarks
+
+Jakarta Dependency Injection is a trademark of the Eclipse Foundation.
+
+## Copyright
+
+All content is the property of the respective authors or their employers. For
+more information regarding authorship of content, please consult the listed
+source code repository logs.
+
+## Declared Project Licenses
+
+This program and the accompanying materials are made available under the terms
+of the Apache License, Version 2.0 which is available at
+https://www.apache.org/licenses/LICENSE-2.0.
+
+SPDX-License-Identifier: Apache-2.0
+
+## Source Code
+
+The project maintains the following source code repositories:
+
+https://github.com/eclipse-ee4j/injection-api
+https://github.com/eclipse-ee4j/injection-spec
+https://github.com/eclipse-ee4j/injection-tck
+
+## Third-party Content
+
+This project leverages the following third party content.
+
+None
+
+## Cryptography
+
+None

@@ -474,10 +474,10 @@ internal fun ViewerDetailsPanel(detail: WallpaperDetail, state: ViewerState, exp
                     Text(dimensions, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     if (detail.wallpaper.purity == Purity.SKETCHY || detail.wallpaper.purity == Purity.NSFW) {
                         val rating = ratingColors(detail.wallpaper.purity)
+                        Spacer(Modifier.width(10.dp))
                         Surface(color = rating.background, contentColor = rating.foreground, shape = CircleShape) {
                             Text(detail.wallpaper.purity.name, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
                         }
-                        Spacer(Modifier.width(10.dp))
                     }
                 }
             }

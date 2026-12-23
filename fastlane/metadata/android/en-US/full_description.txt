@@ -3,3 +3,7 @@ Browse, search and filter wallpapers from Wallhaven. Preview and position images
 Customize themes, layout and motion, and keep local likes and downloads in your library. Likes are stored on your device and are not synced to Wallhaven.
 
 An optional Wallhaven API key enables account-dependent content. The app connects to Wallhaven to discover wallpapers; an internet connection is needed for online browsing.
+
+Chromora is an independent app and is not affiliated with or endorsed by Wallhaven. Wallpapers are provided through Wallhaven and may be subject to rights held by their respective creators or other rights holders. Check the wallpaper's source and applicable license before sharing or reusing it.
+
+For copyright concerns about an image hosted on Wallhaven, see Wallhaven's contact page: https://wallhaven.cc/contact

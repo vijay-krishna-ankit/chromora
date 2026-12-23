@@ -3,6 +3,12 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Redesigned the About page's dancing cat as an orange cat with pointed ears, whiskers and a tail, and added a side-to-side bounce with alternating paws.
+- Made the Wallhaven contact-page text in About open in the default browser.
+- Fixed the spacing between the resolution and Sketchy or NSFW label in the viewer's info bubble.
+- Corrected duplicate dependency inventory entries and traced AndroidX, Dagger lint, protobuf and Public Suffix List release sources.
+- Added a Wallhaven independence, wallpaper-rights and copyright contact notice to About, the README, website and F-Droid description.
+- Inventoried resolved release artifacts and bundled third-party notices and license texts, including Public Suffix List and JSR-305 annotation terms.
 - Added F-Droid's Gradle wrapper to the F-Droid build test environment after its first run could not find Gradle.
 - Added a manually dispatched F-Droid container build test and bundled the Chromora and Lexend license texts in the app; documented outstanding dependency notice checks.
 - Verified the bundled Lexend font against Google Fonts, recorded release dependency POM metadata and checked the local release APK signing state.
