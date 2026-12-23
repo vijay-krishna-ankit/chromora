@@ -3,6 +3,7 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+- Added GitHub and Obtainium download badges to the README.
 - Redesigned the About page's dancing cat as an orange cat with pointed ears, whiskers and a tail, and added a side-to-side bounce with alternating paws.
 - Made the Wallhaven contact-page text in About open in the default browser.
 - Fixed the spacing between the resolution and Sketchy or NSFW label in the viewer's info bubble.

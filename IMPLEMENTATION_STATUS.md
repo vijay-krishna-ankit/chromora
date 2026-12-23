@@ -1,5 +1,7 @@
 # Implementation status
 
+- README links to the latest GitHub release and an Obtainium import for the Chromora repository.
+
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
 - About uses an original orange dancing cat illustration, with motion disabled when the app's motion setting is off; device visual verification remains pending.
