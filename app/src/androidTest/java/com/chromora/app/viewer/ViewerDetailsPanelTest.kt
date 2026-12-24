@@ -43,4 +43,21 @@ class ViewerDetailsPanelTest {
         rule.onNodeWithText("Set wallpaper").assertDoesNotExist()
         rule.onNodeWithContentDescription("Download wallpaper").assertDoesNotExist()
     }
+
+    @Test fun downloadProgressCompletionAndFailureRemainVisibleWithoutMotion() {
+        val detail = WallpaperDetail(Wallpaper("abc123", Purity.SFW, null, 1920, 1080), null, null, null, null, null, emptyList())
+        var state by mutableStateOf(ViewerState(downloading = true, progress = 42))
+        rule.setContent {
+            MaterialTheme {
+                ViewerDetailsPanel(detail, state, expanded = false, onExpandedChange = {}, safe = true,
+                    originalAvailable = true, downloaded = false, favoriteError = null, animate = false,
+                    onTagSearch = {}, onRetry = {})
+            }
+        }
+        rule.onNodeWithText("Downloading 42%").assertIsDisplayed()
+        rule.runOnIdle { state = ViewerState(savedUri = Uri.parse("content://example/image/1")) }
+        rule.onNodeWithText("Download complete").assertIsDisplayed()
+        rule.runOnIdle { state = ViewerState(message = "Download failed") }
+        rule.onNodeWithText("Download failed").assertIsDisplayed()
+    }
 }

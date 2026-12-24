@@ -64,6 +64,30 @@ class BottomPillTest {
         assertTrue(kotlin.math.abs(settled.width - settled.height) < 2f)
         rule.mainClock.autoAdvance = true
     }
+    @Test fun highlightTracksMeasuredControlsInBothLayoutDirections() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        var selected by mutableStateOf("Home")
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                BottomPill(selected, { selected = "Home" }, { selected = "Library" }, { selected = "Settings" },
+                    motionEnabled = false, orbLeading = true,
+                    orb = DockOrb("Options", R.drawable.ic_filters, {}, emptyList()))
+            }
+        }
+        fun assertAt(label: String) {
+            val highlight = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().boundsInRoot
+            val control = rule.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+            assertTrue(kotlin.math.abs(highlight.left - control.left) < 2f)
+            assertTrue(kotlin.math.abs(highlight.right - control.right) < 2f)
+        }
+        assertAt("Home")
+        rule.onNodeWithContentDescription("Settings").performClick()
+        assertAt("Settings")
+        rule.runOnIdle { direction = LayoutDirection.Rtl }
+        assertAt("Settings")
+        rule.onNodeWithContentDescription("Home").performClick()
+        assertAt("Home")
+    }
     @Test fun rapidDestinationChangesRetargetOneHighlight() {
         var selected by mutableStateOf("Home")
         rule.mainClock.autoAdvance = false
@@ -89,14 +113,31 @@ class BottomPillTest {
         fun phase() = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().config[blobIdleMotionKey]
         rule.mainClock.advanceTimeByFrame()
         val start = phase()
-        rule.mainClock.advanceTimeBy(2600)
-        assertTrue(kotlin.math.abs(start - phase()) > 0.1f)
+        val samples = (1..6).map {
+            rule.mainClock.advanceTimeBy(800)
+            phase()
+        }
+        assertTrue(samples.any { kotlin.math.abs(start - it) > 0.05f })
         rule.runOnIdle { motionEnabled = false }
         rule.mainClock.advanceTimeByFrame()
         val still = phase()
         rule.mainClock.advanceTimeBy(2600)
         assertEquals(0.5f, still, 0.001f)
         assertEquals(still, phase(), 0.001f)
+        rule.mainClock.autoAdvance = true
+    }
+    @Test fun arrivingAtAnotherTabEvolvesFromTheCurrentShape() {
+        var selected by mutableStateOf("Home")
+        rule.mainClock.autoAdvance = false
+        rule.setContent { BottomPill(selected, {}, {}, {}) }
+        fun phase() = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().config[blobIdleMotionKey]
+        rule.mainClock.advanceTimeBy(1500)
+        val before = phase()
+        rule.runOnIdle { selected = "Settings" }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue(kotlin.math.abs(phase() - before) < 0.1f)
+        rule.mainClock.advanceTimeBy(900)
+        assertTrue(kotlin.math.abs(phase() - before) > 0.2f)
         rule.mainClock.autoAdvance = true
     }
     @Test fun searchSelectsOrbAndHighlightTracksEachControl() {

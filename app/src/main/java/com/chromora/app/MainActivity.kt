@@ -63,14 +63,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +83,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
@@ -156,6 +156,7 @@ import com.chromora.app.settings.AppSettings
 import com.chromora.app.settings.presetColorScheme
 import com.chromora.app.settings.colorContrast
 import com.chromora.app.settings.improveTonalButtons
+import com.chromora.app.settings.animatedThemeAccents
 import com.chromora.app.settings.resolveThemeSurfaces
 import com.chromora.app.settings.ThemeGradientBackground
 import com.chromora.app.settings.legacyThemePoints
@@ -494,9 +495,10 @@ private fun ChromoraTheme(settings: AppSettings, systemBarsLightOverride: Boolea
         settings.gradientPoints.map { it.hue }.ifEmpty { settings.customPoints }, settings.gradientPoints)
     val surfaces = resolveThemeSurfaces(base, settings.appearance)
     val colors = if (settings.palette == "Cyberpunk") surfaces else improveTonalButtons(surfaces)
+    val animatedColors = animatedThemeAccents(colors, settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled())
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * settings.fontScale / 100f)) {
-        MaterialTheme(colorScheme = colors, typography = LexendTypography, shapes = ChromoraShapes, content = content)
+        MaterialTheme(colorScheme = animatedColors, typography = LexendTypography, shapes = ChromoraShapes, content = content)
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
@@ -568,9 +570,13 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     var searchFilterSection by rememberSaveable { mutableStateOf("") }
     var searchFilterRequest by rememberSaveable { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
+    var viewerOrigin by remember { mutableStateOf<Rect?>(null) }
+    var keepBrowseForViewer by remember { mutableStateOf(false) }
+    LaunchedEffect(viewerId, keepBrowseForViewer) { if (viewerId != null && keepBrowseForViewer) { delay(320); keepBrowseForViewer = false } }
     var viewerItems by remember { mutableStateOf<List<Wallpaper>?>(null) }
     var viewerSavedUris by remember { mutableStateOf<Map<String, android.net.Uri>>(emptyMap()) }
     var localViewerUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var localViewerOrigin by remember { mutableStateOf<Rect?>(null) }
     var ratingEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     var verifyEntry by remember { mutableStateOf<DownloadedImage?>(null) }
     var verifying by remember { mutableStateOf(false) }
@@ -578,7 +584,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     LaunchedEffect(deepLinkId) {
         val id = deepLinkId ?: return@LaunchedEffect
         savedOpen = false; settingsOpen = false; searchOpen = false
-        viewerItems = null; viewerSavedUris = emptyMap(); onViewerIdChange(id)
+        viewerOrigin = null; keepBrowseForViewer = false; viewerItems = null; viewerSavedUris = emptyMap(); onViewerIdChange(id)
         onDeepLinkConsumed(id)
     }
     LaunchedEffect(settingsOpen, settings.defaultFilters) {
@@ -675,14 +681,24 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             !state.refreshing && state.error == null && state.items.isNotEmpty()) model.loadNext()
     }
     val browseState = rememberSaveableStateHolder()
-    if (viewerId == null) browseState.SaveableStateProvider("browse") {
-      SideEffect { setWindowProtection(hasSensitiveItems) }
+    val resultReveal = remember { Animatable(1f) }
+    var resultRevealInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(state.title, state.filters, state.queryActive, settings.motion) {
+        if (resultRevealInitialized && settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) {
+            resultReveal.snapTo(0.86f)
+            resultReveal.animateTo(1f, tween(200))
+        } else resultReveal.snapTo(1f)
+        resultRevealInitialized = true
+    }
+    if (viewerId == null || keepBrowseForViewer) browseState.SaveableStateProvider("browse") {
+      SideEffect { if (viewerId == null) setWindowProtection(hasSensitiveItems) }
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Box(Modifier.fillMaxSize().onSizeChanged { pageWidthPx = it.width.toFloat() }) {
         Box(Modifier.fillMaxSize().dockBackdropSource(dockBackdrop).background(MaterialTheme.colorScheme.background)) {
         if (settings.palette == "Custom" && settings.appearance != "AMOLED") {
             ThemeGradientBackground(settings.gradientPoints.ifEmpty { legacyThemePoints(settings.customPoints, settings.customHue) },
-                MaterialTheme.colorScheme.background, settings.customThemeStyle, Modifier.matchParentSize())
+                MaterialTheme.colorScheme.background, settings.customThemeStyle, Modifier.matchParentSize(),
+                motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled())
         }
         val contentInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         if (homeVisible && (showPullPrompt || state.refreshing || refreshIndicatorActive)) {
@@ -748,8 +764,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             } else if (savedOpen) {
                 LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom,
                     libraryFilter = libraryFilter,
-                    onOpenLocal = { localViewerUri = it.uri }, onOpen = { wallpaper, items, uris ->
-                        viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
+                    onOpenLocal = { image, bounds -> localViewerOrigin = bounds; localViewerUri = image.uri }, onOpen = { wallpaper, items, uris, bounds ->
+                        viewerOrigin = bounds; keepBrowseForViewer = bounds != null && settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(); viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
                     })
             } else {
             FeedHeader(
@@ -775,10 +791,11 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = if (maxWidth < 600.dp) settings.columns else maxOf(settings.columns, (maxWidth.value / 160f).toInt()).coerceAtMost(6)
                 LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(columns), state = gridState,
+                    modifier = Modifier.graphicsLayer { alpha = if (settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) resultReveal.value else 1f },
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp + navigationBottom),
                     horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
                     items(state.items, key = { it.id }, contentType = { "wallpaper" }) { wallpaper -> WallpaperTile(wallpaper, settings, state.filters, privacy, account.connected,
-                        onClick = { viewerItems = state.items; viewerSavedUris = emptyMap(); onViewerIdChange(wallpaper.id) }, onLike = savedModel::addFavorite) }
+                        onClick = { bounds -> viewerOrigin = bounds; keepBrowseForViewer = bounds != null && settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(); viewerItems = state.items; viewerSavedUris = emptyMap(); onViewerIdChange(wallpaper.id) }, onLike = savedModel::addFavorite) }
                     if (state.loading) item(key = "loading", contentType = "loading", span = StaggeredGridItemSpan.FullLine) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ChromoraLoadingBar(settings.motion != "Off", iconTheme = settings.selectedAppIcon) }
                     }
@@ -877,12 +894,14 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         val favorite = favorites.firstOrNull { it.id == id }
         WallpaperViewer(id = id, items = liveViewerItems, settings = settings, allowNsfw = account.connected,
         isFavorite = favorites.any { it.id == id }, onToggleFavorite = savedModel::toggle, favoriteError = savedError,
-        onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); viewerItems = null; viewerSavedUris = emptyMap() },
+        onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); keepBrowseForViewer = false; viewerOrigin = null; viewerItems = null; viewerSavedUris = emptyMap() },
+        originBounds = viewerOrigin, onPrepareClose = { keepBrowseForViewer = true },
+        browseSensitiveVisible = keepBrowseForViewer && hasSensitiveItems,
         onNavigate = { tab ->
-            onViewerIdChange(null); viewerItems = null; viewerSavedUris = emptyMap()
+            onViewerIdChange(null); viewerOrigin = null; keepBrowseForViewer = false; viewerItems = null; viewerSavedUris = emptyMap()
             if (tab != selectedTab) switchPageFromSwipe(tab)
         }, selectedTab = selectedTab,
-        onTagSearch = { tag -> onViewerIdChange(null); savedOpen = false; viewerSavedUris = emptyMap(); model.searchTag(tag) },
+        onTagSearch = { tag -> onViewerIdChange(null); viewerOrigin = null; keepBrowseForViewer = false; savedOpen = false; viewerSavedUris = emptyMap(); model.searchTag(tag) },
         setWindowProtection = setWindowProtection,
         savedItemUri = viewerSavedUris[id] ?: downloadedImageUris[id], savedItemUris = downloadedImageUris + viewerSavedUris,
         localRatingOverrides = favorites.associate { it.id to it.purity },
@@ -893,7 +912,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     localViewerUri?.let { uri ->
         downloadedImages.firstOrNull { it.uri == uri }?.let { image ->
             LocalDownloadedViewer(image, settings, state.filters, account.connected,
-                onClose = { localViewerUri = null }, onReview = { ratingEntry = LibraryEntry("uri:$uri", null, image, null, false) },
+                onClose = { localViewerUri = null; localViewerOrigin = null }, onReview = { ratingEntry = LibraryEntry("uri:$uri", null, image, null, false) },
+                originBounds = localViewerOrigin,
                 onNavigate = { tab -> localViewerUri = null; if (tab != selectedTab) switchPageFromSwipe(tab) }, selectedTab = selectedTab)
         }
     }
@@ -949,39 +969,37 @@ private class BridgedDockShape(private val orbLeading: Boolean, private val prog
     }
 }
 
-private class MovingSelectionShape(private val deformation: Float, private val idleMotion: Float) : Shape {
+internal class MovingSelectionShape(private val deformation: Float, private val idleMotion: Float, private val idleSecondary: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
         val h = size.height
-        val r = h / 2f
-        if (deformation < 0.001f) {
-            val shift = (idleMotion - 0.5f) * h * 0.04f
-            val k = r * 0.5522848f
-            val top = maxOf(0f, shift)
-            val bottom = h - maxOf(0f, -shift)
-            val left = maxOf(0f, -shift)
-            val right = w - maxOf(0f, shift)
-            return Outline.Generic(Path().apply {
-                moveTo(w / 2f + shift, top)
-                cubicTo(w / 2f + k + shift, top, right, r - k + shift, right, r + shift)
-                cubicTo(right, r + k + shift, w / 2f + k - shift, bottom, w / 2f - shift, bottom)
-                cubicTo(w / 2f - k - shift, bottom, left, r + k - shift, left, r - shift)
-                cubicTo(left, r - k - shift, w / 2f - k + shift, top, w / 2f + shift, top)
-                close()
-            })
-        }
-        val pinch = h * 0.12f * deformation
-        val path = Path().apply {
-            moveTo(r, 0f)
-            cubicTo(w * 0.38f, 0f, w * 0.48f, pinch, w - r, 0f)
-            cubicTo(w - r * 0.35f, 0f, w, r * 0.35f, w, r)
-            cubicTo(w, h - r * 0.35f, w - r * 0.35f, h, w - r, h)
-            cubicTo(w * 0.62f, h, w * 0.52f, h - pinch, r, h)
-            cubicTo(r * 0.35f, h, 0f, h - r * 0.35f, 0f, r)
-            cubicTo(0f, r * 0.35f, r * 0.35f, 0f, r, 0f)
+        val radiusX = minOf(w, h) / 2f
+        val radiusY = h / 2f
+        val blend = deformation.coerceIn(0f, 1f)
+        val shift = (idleMotion - 0.5f) * h * 0.24f * (1f - blend)
+        val verticalShift = (idleSecondary - 0.5f) * h * 0.24f * (1f - blend)
+        val kx = radiusX * 0.5522848f
+        val ky = radiusY * 0.5522848f
+        val top = maxOf(0f, verticalShift)
+        val bottom = h - maxOf(0f, -verticalShift)
+        val left = maxOf(0f, -shift)
+        val right = w - maxOf(0f, shift)
+        val topLeft = radiusX + shift
+        val topRight = w - radiusX + shift
+        val bottomLeft = radiusX - shift
+        val bottomRight = w - radiusX - shift
+        val pinch = h * 0.12f * blend
+        val gap = (w - radiusX * 2f).coerceAtLeast(0f)
+        return Outline.Generic(Path().apply {
+            moveTo(topLeft, top)
+            cubicTo(topLeft + gap * 0.35f, top, topRight - gap * 0.35f, top + pinch, topRight, top)
+            cubicTo(topRight + kx, top, right, radiusY - ky + verticalShift, right, radiusY + verticalShift)
+            cubicTo(right, radiusY + ky + verticalShift, bottomRight + kx, bottom, bottomRight, bottom)
+            cubicTo(bottomRight - gap * 0.35f, bottom, bottomLeft + gap * 0.35f, bottom - pinch, bottomLeft, bottom)
+            cubicTo(bottomLeft - kx, bottom, left, radiusY + ky - verticalShift, left, radiusY - verticalShift)
+            cubicTo(left, radiusY - ky - verticalShift, topLeft - kx, top, topLeft, top)
             close()
-        }
-        return Outline.Generic(path)
+        })
     }
 }
 
@@ -1004,13 +1022,42 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
     var previousOrb by remember { mutableStateOf(orb) }
     LaunchedEffect(orb?.label) { actionsExpanded = false; if (orb != null) previousOrb = orb }
     val duration = if (motionEnabled) 240 else 0
-    val idleMotion = if (motionEnabled) {
-        val transition = rememberInfiniteTransition(label = "idle navigation blob")
-        val value by transition.animateFloat(0f, 1f,
-            infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "idle blob movement")
-        value
-    } else 0.5f
+    var idleMotionState by remember { mutableFloatStateOf(0.5f) }
+    var idleSecondaryState by remember { mutableFloatStateOf(0.5f) }
+    val activeSelection = if (orbSelected && orb != null) "orb" else selected
+    LaunchedEffect(motionEnabled, activeSelection) {
+        if (!motionEnabled) {
+            idleMotionState = 0.5f
+            idleSecondaryState = 0.5f
+        } else {
+            suspend fun drift(initial: Float, update: (Float) -> Unit) {
+                val random = kotlin.random.Random.Default
+                var current = initial
+                var arriving = true
+                while (true) {
+                    var target: Float
+                    val minimumChange = if (arriving) 0.35f else 0.18f
+                    do { target = random.nextFloat() } while (kotlin.math.abs(target - current) < minimumChange)
+                    val durationNanos = (if (arriving) random.nextInt(600, 851) else random.nextInt(1700, 4301)) * 1_000_000L
+                    val start = withInfiniteAnimationFrameNanos { it }
+                    do {
+                        val frame = withInfiniteAnimationFrameNanos { it }
+                        val fraction = ((frame - start).toFloat() / durationNanos).coerceIn(0f, 1f)
+                        val eased = FastOutSlowInEasing.transform(fraction)
+                        update(current + (target - current) * eased)
+                    } while (fraction < 1f)
+                    current = target
+                    arriving = false
+                }
+            }
+            launch { drift(idleMotionState) { idleMotionState = it } }
+            launch { drift(idleSecondaryState) { idleSecondaryState = it } }
+        }
+    }
+    val idleMotion = if (motionEnabled) idleMotionState else 0.5f
+    val idleSecondary = if (motionEnabled) idleSecondaryState else 0.5f
+    val controlBounds = remember { mutableStateMapOf<String, Rect>() }
+    var dockBounds by remember { mutableStateOf<Rect?>(null) }
     val orbOnLeft = orbLeading == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     val orbProgress by animateFloatAsState(if (orb != null) 1f else 0f, tween(duration), label = "dock orb shape")
     BoxWithConstraints(modifier = modifier.padding(horizontal = 16.dp).widthIn(max = 248.dp).fillMaxWidth()) {
@@ -1020,33 +1067,22 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
       Box {
       if (glassStyle != "Solid") LiquidDockBackdrop(backdrop, scheme.background, Modifier.matchParentSize(), frost = frost, refraction = refraction)
       Box(Modifier.background(Brush.verticalGradient(glass.stops))) {
-      BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp).height(48.dp)) {
-        val orbSpace = 60.dp * orbProgress
-        val mainWidth = (maxWidth - orbSpace).coerceAtLeast(48.dp)
-        val mainStart = if (orbLeading) orbSpace else 0.dp
+      BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp).height(48.dp).onGloballyPositioned { dockBounds = it.boundsInRoot() }) {
         val destinationInset = 6.dp
-        val activeIndex = choices.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-        val targetOffset = if (orbSelected && orb != null) {
-            if (orbLeading) 0.dp else maxWidth - 48.dp
-        } else mainStart + destinationInset + ((mainWidth - destinationInset * 2 - 48.dp).coerceAtLeast(0.dp) / 2) * activeIndex
-        val highlightOffset by animateDpAsState(targetOffset,
-            if (motionEnabled) spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium) else tween(0),
-            label = "navigation selection")
-        val trailingOffset by animateDpAsState(targetOffset,
-            if (motionEnabled) spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow) else tween(0),
-            label = "navigation selection trail")
-        val highlightTop = lerp(selectedColor, Color.White, 0.10f).takeIf { colorContrast(it, selectedContent) >= 4.5f } ?: selectedColor
-        val stretch = kotlin.math.abs((highlightOffset - trailingOffset).value)
-        val deformation = (stretch / 48f).coerceIn(0f, 1f)
-        Surface(modifier = Modifier.offset(x = minOf(highlightOffset, trailingOffset))
-            .width(48.dp + stretch.dp).fillMaxHeight().testTag("navigation_highlight").semantics { this[blobIdleMotionKey] = idleMotion },
-            shape = MovingSelectionShape(deformation, idleMotion), color = selectedColor) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(highlightTop, selectedColor))))
+        val target = controlBounds[activeSelection]
+        val container = dockBounds
+        if (target != null && container != null) {
+            LiquidDockSelection(
+                bounds = Rect(target.left - container.left, target.top - container.top,
+                    target.right - container.left, target.bottom - container.top),
+                color = selectedColor, contentColor = selectedContent,
+                idleMotion = idleMotion, idleSecondary = idleSecondary, motionEnabled = motionEnabled
+            )
         }
       Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         if (orbLeading) {
             AnimatedVisibility(visible = orb != null, enter = expandHorizontally(tween(duration)) + fadeIn(tween(duration)), exit = shrinkHorizontally(tween(duration)) + fadeOut(tween(duration))) {
-                Row(verticalAlignment = Alignment.CenterVertically) { (orb ?: previousOrb)?.let { DockOrbControl(it, actionsExpanded, orbOnLeft, motionEnabled, orbSelected, selectedContent, glass.foreground, glass.iconOutline, glassStyle, backdrop, frost, refraction, { value -> actionsExpanded = value }) }; Spacer(Modifier.width(12.dp)) }
+                Row(verticalAlignment = Alignment.CenterVertically) { (orb ?: previousOrb)?.let { DockOrbControl(it, actionsExpanded, orbOnLeft, motionEnabled, orbSelected, selectedContent, glass.foreground, glass.iconOutline, glassStyle, backdrop, frost, refraction, { value -> actionsExpanded = value }, Modifier.onGloballyPositioned { controlBounds["orb"] = it.boundsInRoot() }) }; Spacer(Modifier.width(12.dp)) }
             }
         }
         Row(Modifier.weight(1f).fillMaxHeight().padding(horizontal = destinationInset).selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1058,6 +1094,7 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
                         label = "$name navigation content"
                     )
                     Box(Modifier.size(48.dp)
+                        .onGloballyPositioned { controlBounds[name] = it.boundsInRoot() }
                         .semantics { contentDescription = name }
                         .selectable(selected = active, interactionSource = null, indication = null, role = Role.Tab) {
                             haptics.click()
@@ -1072,7 +1109,7 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
         }
         if (!orbLeading) {
             AnimatedVisibility(visible = orb != null, enter = expandHorizontally(tween(duration)) + fadeIn(tween(duration)), exit = shrinkHorizontally(tween(duration)) + fadeOut(tween(duration))) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Spacer(Modifier.width(12.dp)); (orb ?: previousOrb)?.let { DockOrbControl(it, actionsExpanded, orbOnLeft, motionEnabled, orbSelected, selectedContent, glass.foreground, glass.iconOutline, glassStyle, backdrop, frost, refraction, { value -> actionsExpanded = value }) } }
+                Row(verticalAlignment = Alignment.CenterVertically) { Spacer(Modifier.width(12.dp)); (orb ?: previousOrb)?.let { DockOrbControl(it, actionsExpanded, orbOnLeft, motionEnabled, orbSelected, selectedContent, glass.foreground, glass.iconOutline, glassStyle, backdrop, frost, refraction, { value -> actionsExpanded = value }, Modifier.onGloballyPositioned { controlBounds["orb"] = it.boundsInRoot() }) } }
             }
         }
       }
@@ -1085,7 +1122,7 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
 
 @Composable
 private fun DockOrbControl(orb: DockOrb, actionsExpanded: Boolean, orbOnLeft: Boolean, motionEnabled: Boolean,
-    orbSelected: Boolean, selectedContent: Color, foreground: Color, iconOutline: Color?, glassStyle: String, backdrop: DockBackdrop?, frost: Int, refraction: Int, onExpandedChange: (Boolean) -> Unit) {
+    orbSelected: Boolean, selectedContent: Color, foreground: Color, iconOutline: Color?, glassStyle: String, backdrop: DockBackdrop?, frost: Int, refraction: Int, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberChromoraHaptics()
     val currentExpandedChange by rememberUpdatedState(onExpandedChange)
     var keepMenuVisible by remember { mutableStateOf(false) }
@@ -1097,7 +1134,7 @@ private fun DockOrbControl(orb: DockOrb, actionsExpanded: Boolean, orbOnLeft: Bo
         }
     }
     BackHandler(enabled = actionsExpanded) { onExpandedChange(false) }
-    Box(Modifier.size(48.dp).clip(CircleShape).semantics { semanticsSelected = orbSelected }.pointerInput(Unit) {
+    Box(modifier.size(48.dp).clip(CircleShape).semantics { semanticsSelected = orbSelected }.pointerInput(Unit) {
                 var dragDistance = 0f
                 detectVerticalDragGestures(
                     onDragStart = { dragDistance = 0f },
@@ -1245,8 +1282,8 @@ private data class LibraryEntry(
 @Composable
 private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<DownloadedImage>, downloadJobs: List<WorkInfo>,
     downloadsModel: DownloadsViewModel, error: String?, settings: AppSettings, filters: Filters, privacy: PrivacyOptions,
-    allowNsfw: Boolean, navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpenLocal: (DownloadedImage) -> Unit,
-    onOpen: (Wallpaper, List<Wallpaper>, Map<String, android.net.Uri>) -> Unit) {
+    allowNsfw: Boolean, navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpenLocal: (DownloadedImage, Rect?) -> Unit,
+    onOpen: (Wallpaper, List<Wallpaper>, Map<String, android.net.Uri>, Rect?) -> Unit) {
     val downloadError by downloadsModel.error.collectAsStateWithLifecycle()
     val checkingRatings by downloadsModel.checkingRatings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { downloadsModel.refresh() }
@@ -1283,12 +1320,12 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
     val viewerUris = remember(visibleEntries) {
         visibleEntries.mapNotNull { entry -> entry.wallpaperId?.let { id -> entry.download?.uri?.let { id to it } } }.toMap()
     }
-    fun openEntry(entry: LibraryEntry) {
+    fun openEntry(entry: LibraryEntry, bounds: Rect?) {
         if (entry.wallpaperId != null) {
             val wallpaper = entry.wallpaper?.copy(purity = entry.purity) ?: Wallpaper(entry.wallpaperId, entry.purity, null, 0, 0)
-            onOpen(wallpaper, viewerItems, viewerUris)
+            onOpen(wallpaper, viewerItems, viewerUris, bounds)
         } else {
-            entry.download?.let(onOpenLocal)
+            entry.download?.let { onOpenLocal(it, bounds) }
         }
     }
     val visibleJobs = downloadJobs.filter { it.state != WorkInfo.State.SUCCEEDED && it.state != WorkInfo.State.CANCELLED }
@@ -1331,17 +1368,45 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
 
 @Composable
 internal fun LocalDownloadedViewer(image: DownloadedImage, settings: AppSettings, filters: Filters, allowNsfw: Boolean,
-    onClose: () -> Unit, onReview: () -> Unit, selectedTab: String = "Library", onNavigate: ((String) -> Unit)? = null) {
+    onClose: () -> Unit, onReview: () -> Unit, selectedTab: String = "Library", onNavigate: ((String) -> Unit)? = null,
+    originBounds: Rect? = null) {
     var showApply by remember(image.uri) { mutableStateOf(false) }
     var detailsExpanded by rememberSaveable(image.uri) { mutableStateOf(false) }
     var viewerMessage by remember(image.uri) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val permitted = filters.allows(image.purity) && MediaPolicy.mayDownload(image.purity, true, allowNsfw)
     val dockBackdrop = rememberDockBackdrop(settings.dockGlassStyle != "Solid")
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
+    val animateViewer = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()
+    val transition = remember(image.uri) { Animatable(if (animateViewer && originBounds != null) 0f else 1f) }
+    val transitionScope = rememberCoroutineScope()
+    var openingViewport by remember(image.uri) { mutableStateOf(IntSize.Zero) }
+    var currentViewport by remember(image.uri) { mutableStateOf(IntSize.Zero) }
+    var closing by remember(image.uri) { mutableStateOf(false) }
+    LaunchedEffect(image.uri, animateViewer) {
+        if (animateViewer && originBounds != null) transition.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+        else transition.snapTo(1f)
+    }
+    fun closeViewer() {
+        if (closing) return
+        if (!animateViewer || originBounds == null || openingViewport != currentViewport) { onClose(); return }
+        closing = true
+        transitionScope.launch { transition.animateTo(0f, tween(260, easing = FastOutSlowInEasing)); onClose() }
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = ::closeViewer,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler(enabled = detailsExpanded) { detailsExpanded = false }
-        Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
+        Surface(Modifier.fillMaxSize().onSizeChanged {
+            currentViewport = it
+            if (openingViewport == IntSize.Zero) openingViewport = it
+        }.graphicsLayer {
+            if (originBounds != null && size.width > 0f && size.height > 0f && openingViewport == currentViewport) {
+                val progress = if (animateViewer) transition.value else 1f
+                scaleX = (originBounds.width / size.width).coerceIn(0.01f, 1f) * (1f - progress) + progress
+                scaleY = (originBounds.height / size.height).coerceIn(0.01f, 1f) * (1f - progress) + progress
+                translationX = (originBounds.center.x - size.width / 2f) * (1f - progress)
+                translationY = (originBounds.center.y - size.height / 2f) * (1f - progress)
+            }
+        }, color = Color.Black, contentColor = Color.White) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().dockBackdropSource(dockBackdrop)) {
                 ProtectedImageGate(purity = image.purity, allowed = filters.allows(image.purity) && (image.purity != Purity.NSFW || allowNsfw),
@@ -1362,7 +1427,7 @@ internal fun LocalDownloadedViewer(image: DownloadedImage, settings: AppSettings
                     Surface(shape = CircleShape, color = Color(0xD91B1C25)) { RatingWarningButton(image.purity, settings.motion != "Off" && ValueAnimator.areAnimatorsEnabled(), onReview) }
                     Spacer(Modifier.width(6.dp))
                     Surface(shape = CircleShape, color = Color(0xD91B1C25)) {
-                        IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close viewer", tint = Color.White) }
+                        IconButton(onClick = ::closeViewer) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close viewer", tint = Color.White) }
                     }
                 }
                 if (onNavigate != null) BottomPill(selected = selectedTab,
@@ -1427,13 +1492,13 @@ internal fun UnknownRatingDialog(name: String, wallpaperId: String?, unknown: Bo
 
 @Composable
 private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
-    navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpen: (LibraryEntry) -> Unit) {
+    navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpen: (LibraryEntry, Rect?) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = if (maxWidth < 600.dp) settings.columns else maxOf(settings.columns, (maxWidth.value / 160f).toInt()).coerceAtMost(6)
         LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(columns), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 100.dp + navigationBottom),
             horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
             items(entries, key = { it.key }) { entry ->
-                LibraryWallpaperTile(entry, settings, filters, privacy, allowNsfw, libraryFilter, onClick = { onOpen(entry) })
+                LibraryWallpaperTile(entry, settings, filters, privacy, allowNsfw, libraryFilter, onClick = { bounds -> onOpen(entry, bounds) })
             }
         }
     }
@@ -1441,7 +1506,8 @@ private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSetti
 
 @Composable
 private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
-    libraryFilter: String, onClick: () -> Unit) {
+    libraryFilter: String, onClick: (Rect?) -> Unit) {
+    val tileOrigin = remember(entry.key) { TileOrigin() }
     val haptics = rememberChromoraHaptics()
     val wallpaper = entry.wallpaper
     val purity = entry.purity
@@ -1452,8 +1518,9 @@ private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, fil
         else -> 0.8f
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            ProtectedImageGate(purity = purity, allowed = allowed, options = privacy, viewer = false, onOpen = { haptics.click(); onClick() }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).onGloballyPositioned { tileOrigin.bounds = it.boundsInRoot() }.clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            ProtectedImageGate(purity = purity, allowed = allowed, options = privacy, viewer = false, onOpen = { haptics.click(); onClick(tileOrigin.bounds) },
+                motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) {
                 val imageModel: Any? = entry.download?.uri ?: wallpaper?.thumbnail
                 if (imageModel != null) AsyncImage(model = imageModel, contentDescription = "${purity.name} wallpaper ${wallpaper?.id ?: entry.download?.name}",
                     contentScale = if (settings.crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
@@ -1530,18 +1597,22 @@ private fun MessagePanel(message: String, action: String, onClick: () -> Unit) {
     }
 }
 
+private class TileOrigin(var bounds: Rect? = null)
+
 @Composable
 private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
-    onClick: () -> Unit, onLike: ((Wallpaper) -> Unit)? = null) {
+    onClick: (Rect?) -> Unit, onLike: ((Wallpaper) -> Unit)? = null) {
+    val tileOrigin = remember(wallpaper.id) { TileOrigin() }
     val haptics = rememberChromoraHaptics()
     val ratio = wallpaperTileRatio(wallpaper.width, wallpaper.height)
     var likeAnimationKey by remember(wallpaper.id) { mutableIntStateOf(0) }
     val canLike = onLike != null && wallpaper.purity != Purity.UNKNOWN && filters.allows(wallpaper.purity) &&
         (wallpaper.purity != Purity.NSFW || allowNsfw)
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio).onGloballyPositioned { tileOrigin.bounds = it.boundsInRoot() }.clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         ProtectedImageGate(purity = wallpaper.purity, allowed = filters.allows(wallpaper.purity) && (wallpaper.purity != Purity.NSFW || allowNsfw), options = privacy,
-            viewer = false, onOpen = { haptics.click(); onClick() },
-            onLongClick = if (canLike) ({ haptics.longPress(); onLike(wallpaper); likeAnimationKey++ }) else null) {
+            viewer = false, onOpen = { haptics.click(); onClick(tileOrigin.bounds) },
+            onLongClick = if (canLike) ({ haptics.longPress(); onLike(wallpaper); likeAnimationKey++ }) else null,
+            motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) {
             if (!wallpaper.thumbnail.isNullOrBlank()) {
                 val preferred = remember(wallpaper.id, wallpaper.thumbnail) { originalThumbnailUrl(wallpaper.thumbnail, wallpaper.id) }
                 var imageUrl by remember(wallpaper.id, wallpaper.thumbnail) { mutableStateOf(preferred) }
@@ -1558,7 +1629,7 @@ private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: 
                 Text(wallpaper.purity.name, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
             }
         }
-        LikeBurstOverlay(likeAnimationKey)
+        if (settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) LikeBurstOverlay(likeAnimationKey)
     }
 }
 

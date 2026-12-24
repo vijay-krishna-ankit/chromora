@@ -1,5 +1,6 @@
 # Implementation status
 
+- The Gradle wrapper specifies the published Gradle 9.6.0 distribution SHA-256; F-Droid inclusion review remains pending.
 - README links to the latest GitHub release and an Obtainium import for the Chromora repository.
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
@@ -14,9 +15,11 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - The README and website include an AI-edited Home illustration alongside emulator screenshots of Search, Settings and Appearance; the Home illustration may differ from the app interface.
 
-- The manually dispatched release workflow can mark a GitHub Release as a pre-release; both modes increment the patch and version code and commit the change to `main`. A live GitHub Actions verification remains pending.
+- Separate manually dispatched release and pre-release workflows increment the patch and version code and commit the change to `main`. Pre-release app versions and tags carry a `-pre.1` suffix. A live GitHub Actions verification remains pending.
 
-- Adaptive dock: Home, Library and Settings use a compact icon-only capsule and springing selection, with contextual bridged orbs. Wallpaper-backed glass, viewer integration and contextual actions are implemented; device visual, accessibility and performance checks remain pending.
+- Browsing motion: grid press feedback and viewer open/return transitions, viewer swipe depth, search entry/result fades, download status motion and theme accent/preview transitions are implemented. Sensitive-content gates remain in place; visual, foldable and high-refresh physical-device checks remain pending.
+
+- Adaptive dock: Home, Library and Settings use a compact icon-only capsule and a theme-accented droplet that tracks measured controls, rebounds and varies its arrival shape. The Android 13+ shader and drawn fallback passed targeted tests on an Android 17 emulator; an Android 12 device check, visual review and high-refresh performance profiling remain pending. Wallpaper-backed glass, viewer integration and contextual actions are implemented.
 
 - Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
 
@@ -106,7 +109,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Recent search entries can be removed individually; Clear all retains its confirmation. Device interaction checks remain pending.
 
-- Viewer pinch zoom anchors to the gesture centroid and can transition out of fit-height. Zoom limits reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
+- Viewer pinch zoom anchors to the gesture centroid and can transition out of fit-height. Double-tap fit-to-height animates toward the tapped area within pan bounds, respects reduced motion, starts from the current zoom and can be interrupted by a pinch. Zoom limits reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
 
 - The viewer shows an animated warning for unknown ratings and a muted, still-accessible change-rating icon for known ratings. Device visual checks remain pending.
 

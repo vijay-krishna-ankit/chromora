@@ -26,7 +26,7 @@ jobs:
           import os, pathlib, re, subprocess
 
           source = pathlib.Path('app/build.gradle.kts').read_text(encoding='utf-8')
-          name = re.search(r'(?m)^\s*versionName\s*=\s*"([0-9.]+)"', source)
+          name = re.search(r'(?m)^\s*versionName\s*=\s*"([0-9.]+(?:-pre\.\d+)?)"', source)
           code = re.search(r'(?m)^\s*versionCode\s*=\s*(\d+)', source)
           if not name or not code:
               raise SystemExit('Cannot read versionName and versionCode')

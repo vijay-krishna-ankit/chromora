@@ -1,6 +1,7 @@
 package com.chromora.app.settings
 
 import android.content.Intent
+import android.animation.ValueAnimator
 import android.content.Context
 import android.net.Uri
 import android.os.VibrationEffect
@@ -8,6 +9,8 @@ import android.os.Vibrator
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -167,7 +170,9 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                 targetState = section,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
-                    if (targetState == SettingsSection.OVERVIEW) {
+                    if (settings.motion != "Standard" || !ValueAnimator.areAnimatorsEnabled()) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (targetState == SettingsSection.OVERVIEW) {
                         (slideInHorizontally(tween(260)) { -it / 3 } + fadeIn(tween(180))) togetherWith
                             (slideOutHorizontally(tween(220)) { it / 3 } + fadeOut(tween(150)))
                     } else {
@@ -399,7 +404,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
         retractKittens = true
     })
     if (showCustomTheme) CustomThemeDialog(settings.gradientPoints, settings.customPoints, settings.customHue, settings.customThemeStyle,
-        appearance = settings.appearance,
+        appearance = settings.appearance, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(),
         onApply = model::applyCustomTheme, onDismiss = { showCustomTheme = false })
     if (editFilters) FilterDialog(initial = settings.defaultFilters, onDismiss = { editFilters = false }, allowNsfw = allowNsfw, settingsModel = model,
         title = "Home defaults", actionLabel = "Save defaults", description = "These filters are applied when you return to Home.", onApply = { value: Filters ->

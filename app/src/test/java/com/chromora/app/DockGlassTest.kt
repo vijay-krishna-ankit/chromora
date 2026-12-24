@@ -11,6 +11,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DockGlassTest {
+    @Test fun selectionTracksTheThemeAccentAcrossDockStyles() {
+        val violet = lightColorScheme(primary = Color(0xFF673AB7), onPrimary = Color.White)
+        val teal = lightColorScheme(primary = Color(0xFF006B5F), onPrimary = Color.White)
+        for (solid in listOf(false, true)) for (backdrop in listOf(false, true)) {
+            val first = dockGlassStyle(violet, hasBackdrop = backdrop, solid = solid)
+            val second = dockGlassStyle(teal, hasBackdrop = backdrop, solid = solid)
+            assertTrue(first.selection != second.selection)
+            assertTrue(colorContrast(first.selection, first.selectionForeground) >= 4.5f)
+            assertTrue(colorContrast(second.selection, second.selectionForeground) >= 4.5f)
+        }
+    }
     @Test fun glassUsesReadableSelectionAndFallbackColors() {
         val schemes = listOf(lightColorScheme(), darkColorScheme()) +
             SettingsRepository.palettes.filter { it != "System" }.flatMap { name ->

@@ -43,6 +43,7 @@ import kotlin.math.sqrt
 @Composable
 internal fun CustomThemeDialog(saved: List<ThemePoint>, legacy: List<Int>, legacyHue: Int, initialStyle: CustomThemeStyle,
     appearance: String = "System",
+    motionEnabled: Boolean = false,
     onApply: (List<ThemePoint>, CustomThemeStyle, String, (Boolean) -> Unit) -> Unit, onDismiss: () -> Unit) {
     var points by remember { mutableStateOf(customPointsForMode(saved.ifEmpty { legacyThemePoints(legacy, legacyHue) }, appearance).map {
         if (it.wheelAngle == null) it.copy(wheelAngle = closestRingAngle(it)) else it
@@ -75,7 +76,7 @@ internal fun CustomThemeDialog(saved: List<ThemePoint>, legacy: List<Int>, legac
         Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxHeight(0.92f),
             shape = RoundedCornerShape(28.dp), color = Color.Transparent, contentColor = draftScheme.onBackground, tonalElevation = 0.dp) {
           Box(Modifier.fillMaxSize().testTag("custom-theme-popup").semantics { stateDescription = stateDescriptionText }.background(draftScheme.background)) {
-            if (draftAppearance != "AMOLED") ThemeGradientBackground(backgroundPoints, draftScheme.background, style, Modifier.matchParentSize())
+            if (draftAppearance != "AMOLED") ThemeGradientBackground(backgroundPoints, draftScheme.background, style, Modifier.matchParentSize(), motionEnabled)
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
