@@ -95,6 +95,7 @@ import com.chromora.app.data.Wallpaper
 import com.chromora.app.data.WallpaperDetail
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -181,6 +182,9 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     var zoom by remember(id) { mutableFloatStateOf(1f) }
     var panX by remember(id) { mutableFloatStateOf(0f) }
     var panY by remember(id) { mutableFloatStateOf(0f) }
+    var fitAnimation by remember(id) { mutableStateOf<Job?>(null) }
+    var fitTarget by remember(id) { mutableStateOf(fitHeight) }
+    DisposableEffect(id) { onDispose { fitAnimation?.cancel() } }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var viewerWidth by remember { mutableIntStateOf(0) }
     var dragDirection by remember(id) { mutableIntStateOf(0) }
@@ -327,13 +331,18 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                     if (pressed >= 2) multiTouch = true
                                     val movement = event.calculatePan()
                                     if (multiTouch || fitHeight || zoom > 1.001f) {
+                                        if (fitAnimation?.isActive == true && (pressed >= 2 || movement != androidx.compose.ui.geometry.Offset.Zero)) {
+                                            fitAnimation?.cancel()
+                                            fitAnimation = null
+                                            fitTarget = fitHeight
+                                        }
                                         if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
                                         val fitRatio = heightFitRatio(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height)
                                         val oldScale = zoom * if (fitHeight) fitRatio else 1f
                                         val zoomChange = if (pressed >= 2) event.calculateZoom() else 1f
                                         val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height, false)
                                         val newScale = (oldScale * zoomChange).coerceIn(1f, maxScale)
-                                        if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) fitHeight = false
+                                        if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) { fitHeight = false; fitTarget = false }
                                         val updatedZoom = newScale / if (fitHeight) fitRatio else 1f
                                         zoom = updatedZoom
                                         val bounds = limitsFor(updatedZoom)
@@ -357,13 +366,37 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                 } while (event.changes.any { it.pressed })
                                 if (!multiTouch && dragOffset.floatValue != 0f) settleSwipe()
                             }
-                        }.pointerInput(id, imageVisible) {
-                            detectTapGestures(onTap = { controlsVisible = !controlsVisible }, onDoubleTap = {
+                        }.pointerInput(id, imageVisible, detail.wallpaper.width, detail.wallpaper.height, previewSize, animateViewer) {
+                            detectTapGestures(onTap = { controlsVisible = !controlsVisible }, onDoubleTap = { tap ->
                                 if (imageVisible) {
-                                    fitHeight = !fitHeight
-                                    zoom = 1f
-                                    panX = 0f
-                                    panY = 0f
+                                    val wasAnimating = fitAnimation?.isActive == true
+                                    val nextFitHeight = if (wasAnimating) !fitTarget else !fitHeight
+                                    val fitRatio = heightFitRatio(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height)
+                                    val startScale = zoom * if (fitHeight) fitRatio else 1f
+                                    val startPanX = panX
+                                    val startPanY = panY
+                                    val targetScale = if (nextFitHeight) fitRatio else 1f
+                                    val targetLimits = panLimits(previewSize.width, previewSize.height,
+                                        detail.wallpaper.width, detail.wallpaper.height, nextFitHeight, 1f)
+                                    val scaleChange = targetScale / startScale.coerceAtLeast(0.001f)
+                                    val targetPanX = if (nextFitHeight) centeredTapPan(startPanX, tap.x, previewSize.width / 2f, scaleChange, targetLimits.x) else 0f
+                                    val targetPanY = if (nextFitHeight) centeredTapPan(startPanY, tap.y, previewSize.height / 2f, scaleChange, targetLimits.y) else 0f
+                                    fitAnimation?.cancel()
+                                    fitTarget = nextFitHeight
+                                    // Animate using fit-to-screen units so the scale stays continuous when the mode changes.
+                                    fitHeight = false
+                                    zoom = startScale
+                                    if (!animateViewer) {
+                                        fitHeight = nextFitHeight; zoom = 1f; panX = targetPanX; panY = targetPanY
+                                    } else fitAnimation = slideScope.launch {
+                                        animateViewerFit(ViewerTransform(startScale, startPanX, startPanY),
+                                            ViewerTransform(targetScale, targetPanX, targetPanY)) { frame ->
+                                            zoom = frame.scale
+                                            panX = frame.panX
+                                            panY = frame.panY
+                                        }
+                                        fitHeight = nextFitHeight; zoom = 1f; panX = targetPanX; panY = targetPanY
+                                    }
                                 }
                             })
                         }, contentAlignment = Alignment.Center) {

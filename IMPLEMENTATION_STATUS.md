@@ -109,7 +109,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Recent search entries can be removed individually; Clear all retains its confirmation. Device interaction checks remain pending.
 
-- Viewer pinch zoom anchors to the gesture centroid and can transition out of fit-height. Zoom limits reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
+- Viewer pinch zoom anchors to the gesture centroid and can transition out of fit-height. Double-tap fit-to-height animates toward the tapped area within pan bounds, respects reduced motion, starts from the current zoom and can be interrupted by a pinch. Zoom limits reach the same displayed image scale in regular and fit-to-height modes, up to 16× fit-to-height scale; hands-on gesture verification remains pending.
 
 - The viewer shows an animated warning for unknown ratings and a muted, still-accessible change-rating icon for known ratings. Device visual checks remain pending.
 

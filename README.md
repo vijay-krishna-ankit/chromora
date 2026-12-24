@@ -53,7 +53,7 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
 - **Compose the crop:** The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
 - **Adaptive guides:** Composition lines adapt to light and dark parts of the wallpaper preview.
-- **Browse in the viewer:** Open grid wallpapers with a zoom transition and swipe between cached wallpaper previews with a spring handoff, pinch around a chosen point to zoom up to 16× fit-to-height scale, pinch out of double-tap fit-height, and optionally preload neighbors.
+- **Browse in the viewer:** Open grid wallpapers with a zoom transition and swipe between cached wallpaper previews with a spring handoff, pinch around a chosen point to zoom up to 16× fit-to-height scale, focus a tapped area with animated double-tap fit-height, interrupt it with a pinch, and optionally preload neighbors.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
 - **Storage choices:** Use carousels to choose the cache limit and wallpaper preloading behavior.

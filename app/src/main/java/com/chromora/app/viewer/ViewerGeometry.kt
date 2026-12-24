@@ -40,3 +40,7 @@ fun heightFitRatio(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight
 /** Keep the image point under the gesture centroid fixed, within the pan bounds. */
 fun anchoredPan(pan: Float, centroid: Float, center: Float, movement: Float, scaleChange: Float, limit: Float): Float =
     (pan * scaleChange + (centroid - center) * (1f - scaleChange) + movement).coerceIn(-limit, limit)
+
+/** Move the tapped image point toward the viewport center, stopping at the image edges. */
+internal fun centeredTapPan(pan: Float, tap: Float, center: Float, scaleChange: Float, limit: Float): Float =
+    ((pan - (tap - center)) * scaleChange).coerceIn(-limit, limit)

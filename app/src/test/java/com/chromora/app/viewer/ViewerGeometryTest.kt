@@ -5,6 +5,19 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ViewerGeometryTest {
+    @Test fun `double tap centers the chosen image point within the available bounds`() {
+        assertEquals(400f, centeredTapPan(0f, 50f, 150f, 4f, 450f), 0.001f)
+        assertEquals(450f, centeredTapPan(0f, 0f, 150f, 4f, 450f), 0.001f)
+        assertEquals(-450f, centeredTapPan(0f, 300f, 150f, 4f, 450f), 0.001f)
+        assertEquals(50f, centeredTapPan(25f, 150f, 150f, 2f, 450f), 0.001f)
+        assertEquals(0f, centeredTapPan(0f, 30f, 300f, 4f, 0f), 0.001f)
+    }
+    @Test fun `double tap uses the current zoom and pan to focus the selected point`() {
+        val targetScale = 4f
+        val currentScale = 3f
+        assertEquals(120f, centeredTapPan(40f, 100f, 150f, targetScale / currentScale, 450f), 0.001f)
+        assertEquals(-240f, centeredTapPan(-80f, 250f, 150f, targetScale / currentScale, 450f), 0.001f)
+    }
     @Test fun `off center pinch preserves the image point under the fingers`() {
         assertEquals(200f, anchoredPan(0f, 100f, 300f, 0f, 2f, 500f), 0.001f)
         assertEquals(35f, anchoredPan(200f, 110f, 300f, 30f, 0.5f, 500f), 0.001f)

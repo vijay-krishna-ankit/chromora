@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+- Kept the viewer’s current zoom and pan when fit-to-height is retargeted or interrupted by a gesture.
+
+- Made double-tap fit-to-height focus the tapped image area within its pan limits.
+
+- Animated the viewer’s double-tap fit-to-height transition, with immediate reduced-motion and gesture interruption.
+
 - Added SHA-256 verification for the Gradle wrapper distribution.
 - Added wallpaper tile press feedback, grid-to-viewer transitions, and a spring-based viewer swipe handoff.
 - Animated search entry, result reveal, download progress and completion, and theme accent and custom preview changes; respected reduced motion in settings navigation.
