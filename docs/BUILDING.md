@@ -8,7 +8,7 @@ Before requesting inclusion in the official repository:
 
 1. Complete the [asset and dependency review](FDROID_REVIEW.md). Chromora's source is Apache-2.0; third-party assets and dependencies have separate terms.
 2. Verify that the app and dependencies meet the [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/), including the Wallhaven service dependency and any applicable anti-features. F-Droid reviewers make the final determination.
-3. Publish a stable release with a matching version name, increasing version code and Git tag. The existing release workflow tags pre-releases in the same format as stable releases; coordinate update selection with F-Droid reviewers to avoid automatically publishing pre-releases.
+3. Publish a stable release with a matching version name, increasing version code and Git tag. Pre-release tags include a `-pre.1` suffix; coordinate stable tag selection with F-Droid reviewers.
 4. Test an unsigned release build from the tagged source in an F-Droid build environment. The current compile SDK and Android Gradle Plugin may need support in that environment. Follow the [submission guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/) to request inclusion and respond to review.
 
 To try the preliminary container build, push a commit to the public Chromora repository, then run **Actions → F-Droid build test → Run workflow** on that branch. It generates temporary metadata for the checked-out commit and executes `fdroid build --test`; it does not publish. The owner reported a successful run after the Gradle wrapper fix. Run it again for the new stable release commit and follow the F-Droid maintainers' build and review process.
@@ -27,7 +27,7 @@ The **Android Debug APK** workflow builds on every push to `main`. It can also b
 
 The **Android Release APK** workflow is manually started from `main` using **Actions → Android Release APK → Run workflow**. It increments the patch in `versionName` and increments `versionCode`, builds and verifies a signed APK, commits the version bump, tags the commit (`v<version>`), and publishes the APK as a GitHub Release asset. It also uploads a 90-day workflow artifact. The workflow does not run until signing secrets have been configured.
 
-Select **Publish as a GitHub pre-release** when starting the workflow to mark the GitHub Release as a pre-release. It still increments the normal patch version and version code, commits to `main`, creates a `v<version>` tag and publishes the signed APK; the next run increments the patch again. Leave it unchecked for a regular release. Whether an app store offers pre-releases to users depends on that store's settings.
+The separate **Android Pre-release APK** workflow is also manually started from `main` and uses the same signing secrets and checks. It increments the patch and version code, commits the version, and publishes a GitHub pre-release with a suffix in the app version, APK name and tag (for example, `v0.1.13-pre.1`). Each run of either workflow advances the patch and version code, so the next stable release after that example is `v0.1.14`; pre-releases are not promoted under the same version. Both workflows share a concurrency group. Whether an app store offers pre-releases to users depends on that store’s settings.
 
 Create one release keystore and keep a secure backup. Add these repository secrets under **Settings → Secrets and variables → Actions**:
 

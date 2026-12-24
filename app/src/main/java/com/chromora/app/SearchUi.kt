@@ -1,10 +1,14 @@
 package com.chromora.app
 
 import android.animation.ValueAnimator
+
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -32,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
@@ -39,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -114,7 +122,18 @@ fun SearchPanel(model: ExploreViewModel, allowNsfw: Boolean, settingsModel: Sett
         error = null
         defaultMessage = null
     }
-    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+    val animateEntry = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()
+    val orbOnLeft = settings.dockOrbLeading == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    val entry = remember { Animatable(if (animateEntry) 0f else 1f) }
+    LaunchedEffect(animateEntry) { if (animateEntry) entry.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) else entry.snapTo(1f) }
+    Column(Modifier.fillMaxSize().graphicsLayer {
+        val progress = if (animateEntry) entry.value else 1f
+        alpha = progress
+        transformOrigin = TransformOrigin(if (orbOnLeft) 0.1f else 0.9f, 1f)
+        scaleX = 0.96f + 0.04f * progress
+        scaleY = 0.96f + 0.04f * progress
+        translationY = size.height * 0.035f * (1f - progress)
+    }.navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Search & filters", style = MaterialTheme.typography.headlineSmall)

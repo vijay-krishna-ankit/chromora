@@ -27,7 +27,7 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Image rating:** For saved or downloaded images, use the viewer's rating control to review the local content rating; unknown ratings show a warning.
 - **Local image viewer:** Images without a Wallhaven ID use the same info control and options menu, with Set and Share available where permitted.
 - **Dock position:** Choose a leading or trailing context orb in Settings → Feed layout; the position follows the language direction.
-- **Compact navigation:** The circular selection and dock adapt as the context orb merges away on pages without an action.
+- **Compact navigation:** The theme-colored liquid droplet squeezes and fluidly rebounds between destinations and settles into a varied shape at each destination, with independently drifting glints at rest. The dock adapts as the context orb merges away on pages without an action; motion settings can disable the animation.
 - **Accessible dock:** Main destinations and the context orb have 48 dp touch targets, and the orb position follows the layout direction.
 - **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders, with Frost set to 30 by default. Refraction requires Android 13 or later.
 - **Glass icons:** On supported devices, inactive dock and radial icons adapt to the brightness of the page and content behind them; other devices use the theme's icon color.
@@ -53,7 +53,7 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
 - **Compose the crop:** The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
 - **Adaptive guides:** Composition lines adapt to light and dark parts of the wallpaper preview.
-- **Browse in the viewer:** Swipe between wallpapers with cached thumbnails and recent images for transitions, pinch around a chosen point to zoom up to 16× fit-to-height scale, pinch out of double-tap fit-height, and optionally preload neighbors.
+- **Browse in the viewer:** Open grid wallpapers with a zoom transition and swipe between cached wallpaper previews with a spring handoff, pinch around a chosen point to zoom up to 16× fit-to-height scale, pinch out of double-tap fit-height, and optionally preload neighbors.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
 - **Storage choices:** Use carousels to choose the cache limit and wallpaper preloading behavior.
@@ -77,13 +77,13 @@ Home is an edited illustration with generated wallpaper artwork; its interface m
 
 ## Getting started
 
-1. Open the project in Android Studio and let Gradle sync.
+1. Open the project in Android Studio and let Gradle sync. The Gradle wrapper verifies downloaded distributions against the configured SHA-256 checksum.
 2. Install Android SDK Platform 37 and use JDK 17 or newer (Android Studio's bundled JDK works).
 3. Run the `app` configuration on an Android 12 (API 31) or newer device or emulator.
 
 The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
 
-Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). See [building and releasing](docs/BUILDING.md) for signing and release details. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
+Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). See [building and releasing](docs/BUILDING.md) for signing, stable releases and pre-releases. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
 
 ## Project documentation
 

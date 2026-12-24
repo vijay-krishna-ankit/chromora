@@ -44,4 +44,19 @@ class ProtectedImageGateTest {
         rule.runOnIdle { purity = Purity.UNKNOWN }
         rule.onNodeWithText("Synthetic fixture").assertDoesNotExist()
     }
+
+    @Test fun animatedPressDoesNotRevealUnknownContent() {
+        var visible = true
+        rule.setContent {
+            Box(Modifier.size(200.dp)) {
+                ProtectedImageGate(Purity.UNKNOWN, true, PrivacyOptions(), viewer = false, onOpen = {},
+                    onVisibilityChanged = { visible = it }, motionEnabled = true) {
+                    Text("Private fixture")
+                }
+            }
+        }
+        rule.onNode(hasClickAction()).performTouchInput { down(center); advanceEventTime(100) }
+        rule.runOnIdle { assertTrue(!visible) }
+        rule.onNode(hasClickAction()).performTouchInput { up() }
+    }
 }

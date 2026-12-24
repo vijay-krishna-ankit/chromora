@@ -3,6 +3,26 @@
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+
+- Added SHA-256 verification for the Gradle wrapper distribution.
+- Added wallpaper tile press feedback, grid-to-viewer transitions, and a spring-based viewer swipe handoff.
+- Animated search entry, result reveal, download progress and completion, and theme accent and custom preview changes; respected reduced motion in settings navigation.
+
+- Let the dock droplet settle into a newly varied shape at each destination.
+
+- Smoothed the dock droplet’s spring-driven arrival and enabled subpixel positioning during movement.
+
+- Made the dock droplet follow the theme accent and added a livelier arrival rebound.
+
+- Made the dock highlight squeeze between measured tab bounds, retarget mid-flight, and move its shine with the liquid surface.
+
+- Lit the navigation highlight as a curved droplet, with a drawn fallback on Android 12.
+
+- Added rounded lighting, reflected glints and independently varied idle movement to the navigation highlight.
+
+- Made the navigation highlight flow and stretch more visibly as a liquid blob.
+
+- Added a separate signed pre-release workflow with distinct version and tag suffixes.
 - Added GitHub and Obtainium download badges to the README.
 - Redesigned the About page's dancing cat as an orange cat with pointed ears, whiskers and a tail, and added a side-to-side bounce with alternating paws.
 - Made the Wallhaven contact-page text in About open in the default browser.
