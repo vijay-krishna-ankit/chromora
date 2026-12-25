@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Restore the default launcher icon after an update removes the selected icon.
+- Changed pre-releases to target the next stable patch and increment their suffix; stable releases promote that patch. Both workflows increment the build number.
 - Refreshed the website's Settings and Appearance screenshots using the current emulator build.
 - Added GitHub and Obtainium download badges to the website and refreshed its wallpaper preview and offline library descriptions.
 - Replaced the Home and search-results title with the approved illustrated wordmarks for all eight icon styles, including dark-theme adaptation.

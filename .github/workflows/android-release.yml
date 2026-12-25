@@ -55,7 +55,7 @@ jobs:
           test -s "$RUNNER_TEMP/chromora-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/chromora-release.jks" >> "$GITHUB_ENV"
 
-      - name: Increment patch version and build number
+      - name: Set release version and increment build number
         id: version
         run: |
           python3 - <<'PY'
@@ -65,7 +65,7 @@ jobs:
 
           path = Path("app/build.gradle.kts")
           text = path.read_text(encoding="utf-8")
-          version_pattern = re.compile(r'(?m)^(\s*versionName\s*=\s*")(\d+)\.(\d+)\.(\d+)(?:-pre\.\d+)?("\s*)$')
+          version_pattern = re.compile(r'(?m)^(\s*versionName\s*=\s*")(\d+)\.(\d+)\.(\d+)(?:-pre\.(\d+))?("\s*)$')
           code_pattern = re.compile(r'(?m)^(\s*versionCode\s*=\s*)(\d+)(\s*)$')
           version_match = version_pattern.search(text)
           code_match = code_pattern.search(text)
@@ -73,9 +73,11 @@ jobs:
               raise SystemExit("Could not find numeric versionName/versionCode in app/build.gradle.kts")
 
           major, minor, patch = map(int, version_match.group(2, 3, 4))
-          version = f"{major}.{minor}.{patch + 1}"
+          if version_match.group(5) is None:
+              patch += 1
+          version = f"{major}.{minor}.{patch}"
           code = int(code_match.group(2)) + 1
-          text = version_pattern.sub(lambda m: f'{m.group(1)}{version}{m.group(5)}', text, count=1)
+          text = version_pattern.sub(lambda m: f'{m.group(1)}{version}{m.group(6)}', text, count=1)
           text = code_pattern.sub(lambda m: f'{m.group(1)}{code}{m.group(3)}', text, count=1)
           path.write_text(text, encoding="utf-8")
 

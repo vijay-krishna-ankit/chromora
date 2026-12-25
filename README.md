@@ -89,7 +89,9 @@ Home is an edited illustration with generated wallpaper artwork; its interface m
 
 The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
 
-Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). See [building and releasing](docs/BUILDING.md) for signing, stable releases and pre-releases. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
+Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). Pre-releases target the next patch and increment their sequence and build number; stable releases use that patch. See [building and releasing](docs/BUILDING.md) for signing and release workflows. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
+
+If an update removes the selected launcher icon, Chromora restores the default icon.
 
 ## Project documentation
 
