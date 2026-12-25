@@ -91,6 +91,8 @@ The initial feed uses Wallhaven without an account. On first launch, choose a do
 
 Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). Pre-releases target the next patch and increment their sequence and build number; stable releases use that patch. See [building and releasing](docs/BUILDING.md) for signing and release workflows. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
 
+If an update removes the selected launcher icon, Chromora restores the default icon.
+
 ## Project documentation
 
 - [Implementation status](IMPLEMENTATION_STATUS.md) — completed work, limitations and outstanding device checks.

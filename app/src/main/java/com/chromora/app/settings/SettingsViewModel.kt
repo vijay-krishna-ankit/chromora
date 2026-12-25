@@ -1,9 +1,6 @@
 package com.chromora.app.settings
 
 import android.content.Context
-import android.content.ComponentName
-import android.content.pm.PackageManager
-import android.os.Build
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import androidx.lifecycle.ViewModel
@@ -54,8 +51,9 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
         viewModelScope.launch {
             try {
                 val initial = repo.settings.first()
-                initialSettingsState.value = initial
-                syncLauncherIcon(initial.selectedAppIcon)
+                val chosen = LauncherIcons(context).sync(initial.selectedAppIcon)
+                if (chosen != initial.selectedAppIcon || chosen == 0) repo.setSelectedAppIcon(chosen)
+                initialSettingsState.value = initial.copy(selectedAppIcon = chosen)
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { initialSettingsState.value = AppSettings(); messageState.value = "Could not update the launcher icon state." }
         }
@@ -73,36 +71,13 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
         if (v !in SettingsRepository.appIconChoices) return
         viewModelScope.launch {
             try {
-                syncLauncherIcon(v)
-                repo.setSelectedAppIcon(v)
+                val chosen = LauncherIcons(context).sync(v)
+                repo.setSelectedAppIcon(chosen)
                 messageState.value = null
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { messageState.value = "Could not change the app icon. Please try again." }
         }
     }
-    private fun syncLauncherIcon(selected: Int) {
-        val packageManager = context.packageManager
-        val selectedComponent = ComponentName(context, launcherAliasName(selected))
-        val aliases = SettingsRepository.appIconChoices.map { icon ->
-            ComponentName(context, launcherAliasName(icon)) to
-                if (icon == selected) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.setComponentEnabledSettings(aliases.map { (component, state) ->
-                PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
-            })
-        } else {
-            aliases.filter { it.first != selectedComponent }.forEach { (component, state) ->
-                packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
-            }
-            packageManager.setComponentEnabledSetting(
-                selectedComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
-        }
-    }
-    private fun launcherAliasName(icon: Int): String = if (icon == 0) "${context.packageName}.LauncherIconDefault" else "${context.packageName}.LauncherIcon$icon"
     fun cacheLimit(v: Int) {
         if (v == imageCache.selectedLimit.value) return
         save {
