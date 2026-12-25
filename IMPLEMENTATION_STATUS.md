@@ -2,6 +2,8 @@
 
 - The Gradle wrapper specifies the published Gradle 9.6.0 distribution SHA-256; F-Droid inclusion review remains pending.
 - README links to the latest GitHub release and an Obtainium import for the Chromora repository.
+- The website includes GitHub and Obtainium download badges; its Pages workflow publishes changes from `main`.
+- The website's Settings overview and Appearance images were recaptured from the current Android emulator build.
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 

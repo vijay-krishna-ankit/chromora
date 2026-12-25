@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Refreshed the website's Settings and Appearance screenshots using the current emulator build.
+- Added GitHub and Obtainium download badges to the website and refreshed its wallpaper preview and offline library descriptions.
 - Replaced the Home and search-results title with the approved illustrated wordmarks for all eight icon styles, including dark-theme adaptation.
 - Styled the shared Home and search-results wordmark for each launcher icon, with colors adjusted for background contrast.
 - Redesigned Account settings around a connection status card, with separate key management, setup help and privacy cards.

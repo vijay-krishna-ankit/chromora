@@ -4,6 +4,8 @@
 
 [Visit the Chromora website](https://vijay-krishna-ankit.github.io/chromora/)
 
+The website links to the latest GitHub release and offers an Obtainium import for update tracking.
+
 <a href="https://github.com/vijay-krishna-ankit/chromora/releases/latest"><img src="docs/assets/badge-github.svg" alt="Get it on GitHub" width="200"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.chromora.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fvijay-krishna-ankit%2Fchromora%22%2C%22author%22%3A%22vijay-krishna-ankit%22%2C%22name%22%3A%22Chromora%22%7D"><img src="docs/assets/badge-obtainium.png" alt="Get it on Obtainium" width="200"></a>
 
@@ -73,7 +75,7 @@ There’s also a nice surprise waiting for curious explorers. ✨
 
 ## Screenshots
 
-Home is an edited illustration with generated wallpaper artwork; its interface may differ from the app. Search, Settings and Appearance were captured from a debug build on an Android emulator.
+Home is an edited illustration with generated wallpaper artwork; its interface may differ from the app. Search, Settings and Appearance were captured from a debug build on an Android emulator; the Settings and Appearance captures show the current layouts.
 
 | Home | Search and filters | Settings | Appearance |
 | --- | --- | --- | --- |
