@@ -20,8 +20,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -396,7 +398,6 @@ internal fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit, a
                 contentDescription = "Sort order: ${if (filters.order == "desc") "Descending" else "Ascending"}. Tap to change.")
         }
     }
-    Text("Swipe or tap an option · ${currentIndex + 1} / ${sortOptions.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (filters.sorting == "toplist") {
         Text("Toplist period", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -407,71 +408,56 @@ internal fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit, a
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, animate: Boolean,
     description: String, tag: String, modifier: Modifier = Modifier, familyColors: List<Color>? = null,
     centerFraction: Float = 1f / 3f, uniformLabels: Boolean = false) {
     val haptics = rememberChromoraHaptics()
-    val middle = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2) % options.size
-    val pager = rememberPagerState(initialPage = middle + selectedIndex, pageCount = { Int.MAX_VALUE })
-    val scope = rememberCoroutineScope()
-    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
-    val latestOnSelect by rememberUpdatedState(onSelect)
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.distinctUntilChanged().drop(1).collect {
-            if (pager.isScrollInProgress) haptics.selection()
+    var expanded by rememberSaveable(tag) { mutableStateOf(false) }
+    val current = selectedIndex.coerceIn(0, options.lastIndex)
+    if (options.size <= 3) {
+        Row(modifier.testTag(tag).selectableGroup().clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEachIndexed { index, label ->
+                val selected = index == current
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .selectable(selected, role = Role.RadioButton) { haptics.selection(); onSelect(index) }
+                    .semantics { contentDescription = "$description: $label" }.padding(horizontal = 4.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(label, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }    } else {
+        OutlinedCard(onClick = { haptics.click(); expanded = true }, modifier = modifier.testTag(tag)
+            .semantics { contentDescription = "$description: ${options[current]}" }) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(options[current], Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text("⌄", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+            }
         }
-    }
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { page ->
-            val index = page % options.size
-            if (index != latestSelectedIndex) latestOnSelect(index)
-        }
-    }
-    LaunchedEffect(selectedIndex) {
-        val pageIndex = pager.settledPage % options.size
-        if (pageIndex != selectedIndex) {
-            val delta = Math.floorMod(selectedIndex - pageIndex + options.size / 2, options.size) - options.size / 2
-            pager.scrollToPage(pager.settledPage + delta)
-        }
-    }
-    val familyColor = familyColors?.getOrNull(pager.currentPage % options.size)
-    val targetHighlight = familyColor?.let {
-        lerp(MaterialTheme.colorScheme.surface, it, if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.4f else 0.3f)
-    } ?: MaterialTheme.colorScheme.primaryContainer
-    val highlight by animateColorAsState(targetHighlight,
-        animationSpec = if (animate && ValueAnimator.areAnimatorsEnabled()) tween(250) else snap(), label = "Dial highlight")
-    val highlightedText = if (familyColor == null) MaterialTheme.colorScheme.onPrimaryContainer
-        else if (highlight.luminance() > 0.179f) Color(0xFF111111) else Color.White
-        Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-                val fraction = centerFraction.coerceIn(1f / 3f, 0.5f)
-                Box(Modifier.fillMaxWidth(fraction).height(44.dp).clip(CircleShape).background(highlight))
-                val itemWidth = maxWidth * fraction
-                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag(tag), pageSize = PageSize.Fixed(itemWidth),
-                    contentPadding = PaddingValues(horizontal = (maxWidth - itemWidth) / 2), beyondViewportPageCount = 1) { page ->
-                    val index = page % options.size
-                    val selected = page == pager.currentPage
-                    val label = options[index]
-                    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).then(
-                        if (!selected) Modifier.clickable(role = Role.Button, onClickLabel = "Select $label") {
-                            scope.launch {
-                                if (animate && ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(page) else pager.scrollToPage(page)
-                            }
-                        } else Modifier
-                    ).semantics {
-                        if (selected) contentDescription = "$description $label, option ${index + 1} of ${options.size}. Swipe or tap an adjacent option to change."
-                    }, contentAlignment = Alignment.Center) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            style = if (selected || uniformLabels) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                            color = if (selected) highlightedText else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 3.dp))
+        if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Text(description, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp)) {
+                options.forEachIndexed { index, label ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(index == current, role = Role.RadioButton) {
+                        haptics.selection(); onSelect(index); expanded = false
+                    }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = index == current, onClick = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
+            TextButton(onClick = { expanded = false }, modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 16.dp)) { Text("Cancel") }
         }
+    }
 }
-
 @Composable
 private fun RatingFilterChip(purity: Purity, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val haptics = rememberChromoraHaptics()
@@ -529,7 +515,6 @@ internal fun ColorPalette(selectedColor: String, animate: Boolean, onSelect: (St
     OptionDial(options = paletteFamilies.map { it.name }, selectedIndex = paletteFamilies.indexOfFirst { it.name == familyName },
         onSelect = { familyName = paletteFamilies[it].name }, animate = animate, description = "Color family", tag = "color_dial", modifier = Modifier.fillMaxWidth(),
         familyColors = paletteFamilies.map { Color(android.graphics.Color.parseColor("#${it.shades[it.shades.size / 2].value}")) })
-    Text("Swipe or tap a color family", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         family.shades.forEach { shade ->
             val swatch = Color(android.graphics.Color.parseColor("#${shade.value}"))

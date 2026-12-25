@@ -35,7 +35,7 @@ class ThemedLoadingTest {
             return (0 until image.height).flatMap { y -> (0 until image.width).map { x -> image[x, y].hashCode() } }
         }
         val images = mutableListOf<List<Int>>()
-        for (icon in listOf(0, 1, 2, 3, 7, 8, 10)) {
+        for (icon in listOf(0, 1, 2, 3, 7, 8, 10, 11)) {
             rule.runOnIdle { theme = icon }
             val first = pixels()
             rule.mainClock.advanceTimeBy(500)
@@ -56,7 +56,7 @@ class ThemedLoadingTest {
             val image = rule.onNodeWithContentDescription("Loading").captureToImage().toPixelMap()
             return (0 until image.height).flatMap { y -> (0 until image.width).map { x -> image[x, y].hashCode() } }
         }
-        for (icon in listOf(1, 2, 3, 7, 8, 10)) {
+        for (icon in listOf(1, 2, 3, 7, 8, 10, 11)) {
             rule.runOnIdle { theme = icon }
             rule.mainClock.advanceTimeBy(100)
             val first = pixels()

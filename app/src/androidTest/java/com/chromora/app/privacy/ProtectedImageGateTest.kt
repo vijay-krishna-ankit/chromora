@@ -45,6 +45,19 @@ class ProtectedImageGateTest {
         rule.onNodeWithText("Synthetic fixture").assertDoesNotExist()
     }
 
+    @Test fun unknownLocalFileIsVisibleOnlyInViewer() {
+        var viewer by mutableStateOf(false)
+        var visible = true
+        rule.setContent {
+            Box(Modifier.size(200.dp)) {
+                ProtectedImageGate(Purity.UNKNOWN, true, PrivacyOptions(), viewer = viewer, localFile = true,
+                    onVisibilityChanged = { visible = it }) { Text("Local fixture") }
+            }
+        }
+        rule.runOnIdle { assertTrue(!visible); viewer = true }
+        rule.onNodeWithText("Local fixture").assertIsDisplayed()
+        rule.runOnIdle { assertTrue(visible) }
+    }
     @Test fun animatedPressDoesNotRevealUnknownContent() {
         var visible = true
         rule.setContent {

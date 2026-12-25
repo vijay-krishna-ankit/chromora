@@ -32,20 +32,24 @@ class SettingsRailPersistenceTest {
             assertEquals("Glass", repo.settings.first().dockGlassStyle)
             assertEquals(30, repo.settings.first().dockFrost)
             assertEquals(50, repo.settings.first().dockRefraction)
+            assertEquals(60, repo.settings.first().dockTint)
             repo.setDockFrost(35)
             repo.setDockRefraction(75)
+            repo.setDockTint(0)
             job.cancelAndJoin()
             val reopenedJob = SupervisorJob()
             try {
                 val reopened = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(reopenedJob + Dispatchers.IO), produceFile = { file }))
                 assertEquals(35, reopened.settings.first().dockFrost)
                 assertEquals(75, reopened.settings.first().dockRefraction)
+                assertEquals(0, reopened.settings.first().dockTint)
                 reopened.setDockGlassStyle("Solid")
                 assertEquals("Solid", reopened.settings.first().dockGlassStyle)
                 reopened.resetAppearance()
                 assertEquals("Glass", reopened.settings.first().dockGlassStyle)
                 assertEquals(30, reopened.settings.first().dockFrost)
                 assertEquals(50, reopened.settings.first().dockRefraction)
+                assertEquals(60, reopened.settings.first().dockTint)
             } finally { reopenedJob.cancelAndJoin() }
         } finally { job.cancelAndJoin(); file.delete() }
     }

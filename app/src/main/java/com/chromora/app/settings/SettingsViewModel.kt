@@ -40,6 +40,8 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     val huePreview = huePreviewState.asStateFlow()
     private val dockFrostPreviewState = MutableStateFlow<Int?>(null)
     val dockFrostPreview = dockFrostPreviewState.asStateFlow()
+    private val dockTintPreviewState = MutableStateFlow<Int?>(null)
+    val dockTintPreview = dockTintPreviewState.asStateFlow()
     private val dockRefractionPreviewState = MutableStateFlow<Int?>(null)
     val dockRefractionPreview = dockRefractionPreviewState.asStateFlow()
     private val gradientPreviewState = MutableStateFlow<List<ThemePoint>?>(null)
@@ -124,6 +126,8 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     fun motion(v: String) = save { repo.setMotion(v) }
     fun dockOrbLeading(v: Boolean) = save { repo.setDockOrbLeading(v) }
     fun dockGlassStyle(v: String) = save { repo.setDockGlassStyle(v) }
+    fun previewDockTint(v: Int?) { dockTintPreviewState.value = v }
+    fun dockTint(v: Int) = save { try { repo.setDockTint(v); settings.first { it.dockTint == v } } finally { if (dockTintPreviewState.value == v) dockTintPreviewState.value = null } }
     fun previewDockFrost(v: Int?) { dockFrostPreviewState.value = v }
     fun previewDockRefraction(v: Int?) { dockRefractionPreviewState.value = v }
     fun dockFrost(v: Int) = save { try { repo.setDockFrost(v); settings.first { it.dockFrost == v } } finally { if (dockFrostPreviewState.value == v) dockFrostPreviewState.value = null } }

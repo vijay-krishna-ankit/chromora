@@ -39,6 +39,9 @@
         <activity-alias android:name=".LauncherIcon10" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_10" android:roundIcon="@mipmap/ic_chromora_10" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon10">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
+        <activity-alias android:name=".LauncherIcon11" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_11" android:roundIcon="@mipmap/ic_chromora_11" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon11">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
         <activity android:name=".RestartActivity" android:exported="false" android:process=":restart" android:excludeFromRecents="true" android:noHistory="true" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.wallpaper_apply" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/wallpaper_apply_paths" />

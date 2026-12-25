@@ -1,7 +1,11 @@
 package com.chromora.app.viewer
 
 import kotlin.math.min
+import com.chromora.app.data.Wallpaper
 
+/** Use actual local dimensions when available; never discard known metadata for missing bounds. */
+internal fun withLocalDimensions(wallpaper: Wallpaper, width: Int, height: Int): Wallpaper =
+    if (width > 0 && height > 0) wallpaper.copy(width = width, height = height) else wallpaper
 data class PanLimits(val x: Float, val y: Float)
 
 /** Match the maximum displayed image scale in both viewer fit modes. */

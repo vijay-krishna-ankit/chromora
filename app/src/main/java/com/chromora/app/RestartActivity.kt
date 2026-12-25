@@ -25,7 +25,7 @@ class RestartActivity : Activity() {
             if (stillRunning && android.os.SystemClock.uptimeMillis() < deadline) {
                 handler.postDelayed({ reopenWhenStopped() }, 50L)
             } else {
-                val selectedIcon = listOf(1, 2, 3, 7, 8, 10).firstOrNull { icon ->
+                val selectedIcon = listOf(1, 2, 3, 7, 8, 10, 11).firstOrNull { icon ->
                     packageManager.getComponentEnabledSetting(ComponentName(this, "$packageName.LauncherIcon$icon")) ==
                         android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 }

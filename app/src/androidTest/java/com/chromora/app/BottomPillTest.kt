@@ -173,6 +173,44 @@ class BottomPillTest {
         rule.onNodeWithContentDescription("Home").performClick()
         assertHighlightAt("Home")
     }
+    @Test fun settingsAndContextCentersFollowDockSections() {
+        var leading by mutableStateOf(false)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                BottomPill("Home", {}, {}, {}, motionEnabled = false, orbLeading = leading,
+                    orb = DockOrb("Search", R.drawable.ic_search, {}, emptyList()))
+            }
+        }
+        val desired = with(rule.density) { 68.dp.toPx() }
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            for (isLeading in listOf(false, true)) {
+                rule.runOnIdle { direction = layout; leading = isLeading }
+                val context = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
+                val nearest = rule.onNodeWithContentDescription(if (isLeading) "Home" else "Settings").fetchSemanticsNode().boundsInRoot
+                assertTrue("The context-adjacent icon should align with the main capsule", kotlin.math.abs(kotlin.math.abs(context.center.x - nearest.center.x) - desired) < 3f)
+            }
+        }
+    }
+    @Test fun contextHighlightFollowsEndInsetOnEitherSide() {
+        var leading by mutableStateOf(false)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                BottomPill("Home", {}, {}, {}, motionEnabled = false, orbLeading = leading, orbSelected = true,
+                    orb = DockOrb("Search", R.drawable.ic_search, {}, emptyList()))
+            }
+        }
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            for (isLeading in listOf(false, true)) {
+                rule.runOnIdle { direction = layout; leading = isLeading }
+                val dock = rule.onNodeWithTag("navigation_surface").fetchSemanticsNode().boundsInRoot
+                val highlight = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().boundsInRoot
+                val outerInset = if (isLeading == (layout == LayoutDirection.Ltr)) highlight.left - dock.left else dock.right - highlight.right
+                assertTrue("Context highlight should follow the outer circle", kotlin.math.abs(outerInset - (highlight.top - dock.top)) < 2f)
+            }
+        }
+    }
     @Test fun compactDockKeepsEndControlsEvenlyInset() {
         rule.setContent { BottomPill("Settings", {}, {}, {}, motionEnabled = false) }
         val dock = rule.onNodeWithTag("navigation_surface").fetchSemanticsNode().boundsInRoot
@@ -181,6 +219,7 @@ class BottomPillTest {
         val highlight = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().boundsInRoot
         assertTrue(kotlin.math.abs((home.left - dock.left) - (dock.right - settings.right)) < 2f)
         assertTrue(kotlin.math.abs(highlight.center.x - settings.center.x) < 2f)
+        assertTrue("Highlight inset should follow the dock curve", kotlin.math.abs((dock.right - highlight.right) - (highlight.top - dock.top)) < 2f)
         assertTrue(dock.width <= with(rule.density) { 248.dp.toPx() } + 1f)
     }
     @Test fun filterOrbOpensAndOffersContextActions() {

@@ -29,21 +29,9 @@ class DockGlassTest {
             }
         schemes.forEach { scheme -> for (hasBackdrop in listOf(false, true)) for (frosted in listOf(false, true)) {
             val glass = dockGlassStyle(scheme, hasBackdrop, frosted)
-            val outline = glass.iconOutline
-            if (hasBackdrop && !frosted && outline == null) {
-                assertTrue(glass.foreground == Color(0xFF30323A))
-                assertTrue(glass.stops.all { it.alpha <= 0.20f })
-            } else if (outline == null) {
-                assertTrue(minimumDockContrast(glass.foreground, glass.stops) >= 4.5f)
-                assertTrue(minimumDockContrast(glass.selection, glass.stops) >= 3f)
-            } else {
-                assertTrue(glass.stops.all { it.alpha <= 0.20f })
-                for (stop in glass.stops) for (level in 0..20) {
-                    val value = level / 20f
-                    val background = stop.compositeOver(Color(value, value, value))
-                    assertTrue(maxOf(colorContrast(glass.foreground, background), colorContrast(outline, background)) >= 4.5f)
-                }
-            }
+            assertTrue(glass.iconOutline == null)
+            assertTrue(minimumDockContrast(glass.foreground, glass.stops) >= 4.5f)
+            assertTrue(minimumDockContrast(glass.selection, glass.stops) >= 3f)
             assertTrue(colorContrast(glass.selection, glass.selectionForeground) >= 4.5f)
         } }
     }
@@ -56,6 +44,24 @@ class DockGlassTest {
         }
     }
 
+    @Test fun backdropGlassUsesLighterTintWhenContrastAllows() {
+        val lighter = listOf(lightColorScheme(), darkColorScheme()).map { dockGlassStyle(it, hasBackdrop = true) }
+        assertTrue("At least one standard theme should use less tint than before", lighter.any { it.stops.first().alpha < 0.72f })
+        lighter.forEach { assertTrue(minimumDockContrast(it.foreground, it.stops) >= 4.5f) }
+    }
+    @Test fun tintSliderIncludesTransparentAndOpaqueEndpoints() {
+        for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
+            val clear = dockGlassStyle(scheme, hasBackdrop = true, tint = 0)
+            val full = dockGlassStyle(scheme, hasBackdrop = true, tint = 100)
+            val default = dockGlassStyle(scheme, hasBackdrop = true)
+            assertTrue(dockGlassStyle(scheme, hasBackdrop = true, tint = 60) == default)
+            assertTrue(clear.stops.all { it.alpha == 0f })
+            assertTrue(clear.iconOutline != null)
+            assertTrue(full.stops.all { it.alpha == 1f })
+            assertTrue(colorContrast(clear.selection, clear.selectionForeground) >= 4.5f)
+            assertTrue(dockGlassStyle(scheme, hasBackdrop = true, solid = true, tint = 0).stops.all { it.alpha == 1f })
+        }
+    }
     @Test fun solidDockIsOpaqueAndReadable() {
         listOf(lightColorScheme(), darkColorScheme()).forEach { scheme ->
             val solid = dockGlassStyle(scheme, solid = true)
@@ -65,9 +71,9 @@ class DockGlassTest {
         }
     }
 
-    @Test fun lightGlassUsesPlainIconsWithoutWhiteOutlines() {
+    @Test fun lightGlassUsesSolidIconsWithoutOutlines() {
         val glass = dockGlassStyle(lightColorScheme(), hasBackdrop = true)
-        assertTrue(glass.foreground == Color(0xFF30323A))
+        assertTrue(minimumDockContrast(glass.foreground, glass.stops) >= 4.5f)
         assertTrue(glass.iconOutline == null)
     }
 

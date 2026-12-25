@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +53,9 @@ internal fun LiquidDockSelection(bounds: Rect, color: Color, contentColor: Color
     }
     val leftEdge = if (motionEnabled) left.value else bounds.left
     val rightEdge = if (motionEnabled) right.value else bounds.right
-    val width = (rightEdge - leftEdge).coerceAtLeast(1f)
+    val rawWidth = (rightEdge - leftEdge).coerceAtLeast(1f)
+    val width = rawWidth.coerceAtMost(bounds.width * 1.22f)
+    val lensLeft = (leftEdge + rightEdge - width) / 2f
     val deformation = (width - bounds.width) / bounds.height.coerceAtLeast(1f)
     val stretch = deformation.coerceIn(0f, 1f)
     val compression = (-deformation).coerceIn(0f, 0.5f)
@@ -67,12 +72,12 @@ internal fun LiquidDockSelection(bounds: Rect, color: Color, contentColor: Color
     val top = bounds.center.y - height / 2f
     Box(Modifier.fillMaxSize()) {
         Surface(
-            modifier = Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer { translationX = leftEdge; translationY = top }
+            modifier = Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer { translationX = lensLeft; translationY = top }
                 .width(with(density) { width.toDp() }).height(with(density) { height.toDp() })
                 .testTag("navigation_highlight").semantics { this[blobIdleMotionKey] = idleMotion },
-            shape = MovingSelectionShape(stretch, idleMotion, idleSecondary), color = color
+            shape = CircleShape, color = color, border = BorderStroke(0.75.dp, contentColor.copy(alpha = 0.16f))
         ) {
-            DockDropletSurface(color, contentColor, idleMotion, idleSecondary, Modifier.fillMaxSize())
+
         }
     }
 }

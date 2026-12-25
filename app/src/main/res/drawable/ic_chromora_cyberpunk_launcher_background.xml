@@ -1,5 +1,5 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/chromora_icon_bg_2" />
-    <item android:drawable="@drawable/ic_chromora_cyberpunk_circuit"
-        android:left="18dp" android:top="18dp" android:right="18dp" android:bottom="18dp" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:startColor="#080A15" android:endColor="#1B2140" android:type="linear" /></aapt:attr>
+    </path>
+</vector>

@@ -4,6 +4,55 @@
 
 ## Unreleased
 
+- Replaced the Home and search-results title with the approved illustrated wordmarks for all eight icon styles, including dark-theme adaptation.
+- Styled the shared Home and search-results wordmark for each launcher icon, with colors adjusted for background contrast.
+- Redesigned Account settings around a connection status card, with separate key management, setup help and privacy cards.
+- Contained toggle press feedback within the capsule to remove its rectangular flash.
+- Updated settings switches to a theme-aware split capsule with minus and check indicators, with support for reduced motion.
+- Replaced the composition guide dropdown with a themed picker and clarified how to enter and leave the full wallpaper preview.
+- Added independent Home and Lock wallpaper rotation when experimental free rotation is enabled and both screens are selected.
+- Replaced wallpaper positioning with an immersive preview, hideable dock-styled controls and a separate Home/Lock destination step.
+
+- Refined Feed Layout and Appearance with grid and dock previews, visual fit choices and accurately labeled app-wide motion controls.
+
+- Refined Content Privacy and Storage with a synthetic privacy preview and clearer cache and folder sections.
+
+- Refined the Account, About and Experimental settings pages with clearer status, grouping and rotation guidance.
+
+- Replaced choice carousels with appearance preview cards, segmented controls and selection sheets.
+
+- Added a dock glass tint slider with live preview, zero tint and theme backup support.
+
+- Reduced the glass dock tint where icon and selection contrast allow it.
+
+- Replaced outlined dock icons with solid icons on contrast-adjusted glass.
+
+- Stabilized dock icon colors over changing wallpapers and aligned the control beside the context button.
+
+- Removed the navigation dock drop shadow on all screens.
+
+- Matched the context button highlight to the curved end of the navigation dock.
+
+- Aligned the active dock highlight with the dock ends and added a subtle edge for definition.
+
+- Updated the active dock highlight to a solid theme-aware circle with fluid movement.
+
+- Fixed Cosmic and Stained Glass marks in the Home title and About screen.
+
+- Updated the Cyberpunk loading animation to match its neon circuitry frame.
+
+- Added Stained Glass as a separate launcher icon with a colored-pane loading animation.
+
+- Replaced Holo with the selected Cosmic launcher icon and an orbiting-star loading animation.
+
+- Updated the Cyberpunk launcher icon and previews to the selected refined C7 neon circuitry design.
+
+- Preserved local image dimensions for fit-height and pan when Wallhaven details are unavailable.
+
+- Kept downloaded images and permitted local actions usable when their Wallhaven details are unavailable.
+
+- Library images now share the wallpaper viewer; unknown-rated local images open directly with a rating reminder and the same fit-height gesture.
+
 - Kept the viewer’s current zoom and pan when fit-to-height is retargeted or interrupted by a gesture.
 
 - Made double-tap fit-to-height focus the tapped image area within its pan limits.

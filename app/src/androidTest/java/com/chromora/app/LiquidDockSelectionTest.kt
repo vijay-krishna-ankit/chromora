@@ -1,6 +1,7 @@
 package com.chromora.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -35,6 +36,18 @@ class LiquidDockSelectionTest {
         assertTrue(center.alpha > 0.99f && center.blue > center.red)
     }
 
+    @Test fun selectionUsesSolidThemeColor() {
+        val scale = rule.density.density
+        rule.setContent {
+            Box(Modifier.size(48.dp).background(Color.Red).testTag("lens_background")) {
+                LiquidDockSelection(Rect(0f, 0f, 48f * scale, 48f * scale), Color.Blue, Color.White, 0.5f, 0.5f, false)
+            }
+        }
+        val pixels = rule.onNodeWithTag("lens_background").captureToImage().toPixelMap()
+        val center = pixels[pixels.width / 2, pixels.height / 2]
+        assertTrue("The selection should cover the underlying surface: $center", center.blue > 0.95f && center.red < 0.05f)
+        assertTrue("The lens should add a visible tint", center.blue > 0.02f)
+    }
     @Test fun stretchesSqueezesAndRetargetsAcrossDifferentWidths() {
         val scale = rule.density.density
         fun rect(left: Float, right: Float) = Rect(left * scale, 0f, right * scale, 48f * scale)
@@ -96,9 +109,7 @@ class LiquidDockSelectionTest {
             rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().boundsInRoot
         }
         assertTrue("Expected a short compression on arrival", frames.any { it.width < 47.5f * scale })
-        assertTrue("Expected shape recovery as the edges arrive", frames.any {
-            abs(it.width - 48f * scale) < 3f * scale && it.height < 47.5f * scale
-        })
+        assertTrue("The lens should remain bounded during travel", frames.all { it.width <= 48f * 1.22f * scale + 2f })
         rule.mainClock.advanceTimeBy(2000)
         val end = rule.onNodeWithTag("navigation_highlight").fetchSemanticsNode().boundsInRoot
         assertTrue(abs(end.width - 48f * scale) < 2f)

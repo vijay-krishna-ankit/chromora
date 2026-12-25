@@ -197,7 +197,7 @@ class DockBackdropTest {
         assertTrue("Expected a light icon on a dark background: $dark", dark.second > 0.85f)
     }
 
-    @Test @SdkSuppress(minSdkVersion = 33) fun navigationIconsFollowContentAndTheUnderlyingPageBackground() {
+    @Test @SdkSuppress(minSdkVersion = 33) fun navigationIconsRemainStableWhenTheBackgroundChanges() {
         var showImageContent by mutableStateOf(true)
         var appearance by mutableStateOf("Light")
         rule.setContent {
@@ -218,22 +218,18 @@ class DockBackdropTest {
                 }
             }
         }
-        fun iconBrightness(): Pair<Float, Float> {
+        fun iconCenter(): Color {
             val image = rule.onNodeWithContentDescription("Home").captureToImage().toPixelMap()
-            val values = (0 until image.width).flatMap { x -> (0 until image.height).map { y ->
-                val c = image[x, y]; (c.red + c.green + c.blue) / 3f
-            } }
-            return values.min() to values.max()
+            return image[image.width / 2, image.height / 2]
         }
         for (mode in listOf("Light", "Dark", "AMOLED")) {
             rule.runOnIdle { appearance = mode; showImageContent = true }
-            val content = iconBrightness()
-            if (mode == "Light") assertTrue("$mode: expected a light icon over dark content: $content", content.second > 0.8f)
-            else assertTrue("$mode: expected a dark icon over light content: $content", content.first < 0.4f)
+            val content = iconCenter()
             rule.runOnIdle { showImageContent = false }
-            val page = iconBrightness()
-            if (mode == "Light") assertTrue("$mode: expected a dark icon over the page: $page", page.first < 0.4f)
-            else assertTrue("$mode: expected a light icon over the page: $page", page.second > 0.8f)
+            val page = iconCenter()
+            assertTrue("$mode: icon color should not flash when the backdrop changes: $content vs $page",
+                kotlin.math.abs(content.red - page.red) < 0.04f &&
+                    kotlin.math.abs(content.green - page.green) < 0.04f && kotlin.math.abs(content.blue - page.blue) < 0.04f)
         }
     }
 }

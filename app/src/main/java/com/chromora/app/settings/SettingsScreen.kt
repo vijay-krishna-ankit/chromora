@@ -38,6 +38,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -60,11 +61,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -73,14 +76,25 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chromora.app.FilterDialog
 import com.chromora.app.ActionButton
+import com.chromora.app.ChromoraToggle
 import com.chromora.app.OptionDial
 import com.chromora.app.BuildConfig
 import com.chromora.app.R
 import com.chromora.app.RestartActivity
+import com.chromora.app.BottomPill
+import com.chromora.app.DockOrb
+import com.chromora.app.rememberDockBackdrop
+import com.chromora.app.dockBackdropSource
 import com.chromora.app.ChromoraBrandMark
 import com.chromora.app.chromoraIconBackground
 import com.chromora.app.rememberChromoraHaptics
 import com.chromora.app.data.Filters
+import com.chromora.app.data.Purity
+import com.chromora.app.data.PrivacyOptions
+import com.chromora.app.data.MediaPolicy
+import com.chromora.app.data.MediaPresentation
+import com.chromora.app.privacy.ProtectedImageGate
+import com.chromora.app.privacy.ratingColors
 import com.chromora.app.account.AccountSection
 import com.chromora.app.account.AccountViewModel
 import kotlinx.coroutines.delay
@@ -102,6 +116,9 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     onChooseDownloadFolder: () -> Unit, onUseDefaultDownloadFolder: () -> Unit, onFindExistingDownloads: () -> Unit) {
     val settings by model.settings.collectAsStateWithLifecycle()
     val huePreview by model.huePreview.collectAsStateWithLifecycle()
+    val dockTintPreview by model.dockTintPreview.collectAsStateWithLifecycle()
+    val dockFrostPreview by model.dockFrostPreview.collectAsStateWithLifecycle()
+    val dockRefractionPreview by model.dockRefractionPreview.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val cacheLimit by model.cacheLimit.collectAsStateWithLifecycle()
     val cacheUsage by model.cacheUsage.collectAsStateWithLifecycle()
@@ -198,19 +215,20 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                     when (page) {
                         SettingsSection.OVERVIEW -> Unit
                         SettingsSection.ACCOUNT -> {
-                            SettingsGroup("Wallhaven account") { AccountSection(accountModel) }
+                            AccountSection(accountModel)
                         }
                         SettingsSection.PRIVACY -> {
                             SettingsGroup("App security") {
-                                PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange, "Use your fingerprint or device lock; Chromora locks when you leave.")
+                                PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange, "Use your fingerprint or device lock; Chromora locks when you leave.", motionEnabled = settings.motion == "Standard")
                                 SettingsDescription("Recent-app previews are protected when sensitive content is present.")
                             }
                             SettingsGroup("Thumbnail privacy") {
-                                SettingsDescription("These choices apply across Home, search results and Library. Blurred thumbnails open normally in the viewer.")
-                                PrivacySwitch("Blur Sketchy thumbnails", settings.blurSketchy, model::blurSketchy, "Conceal thumbnails rated Sketchy in grids.")
-                                PrivacySwitch("Blur NSFW thumbnails", settings.blurNsfw, model::blurNsfw, "Conceal thumbnails rated NSFW in grids.")
-                                PrivacySwitch("Blur unknown thumbnails", settings.blurUnknown, model::blurUnknown, "Conceal thumbnails whose rating is unknown.")
-                                PrivacySwitch("Show purity badges on thumbnails", settings.showPurityBadges, model::purityBadges, "Label images with their content rating.")
+                                SettingsDescription("These choices apply across Home, search results and Library. Unknown-rated remote images remain hidden in the viewer.")
+                                ThumbnailPrivacyPreview(settings)
+                                PrivacySwitch("Blur Sketchy thumbnails", settings.blurSketchy, model::blurSketchy, "Conceal thumbnails rated Sketchy in grids.", motionEnabled = settings.motion == "Standard")
+                                PrivacySwitch("Blur NSFW thumbnails", settings.blurNsfw, model::blurNsfw, "Conceal thumbnails rated NSFW in grids.", motionEnabled = settings.motion == "Standard")
+                                PrivacySwitch("Blur unknown thumbnails", settings.blurUnknown, model::blurUnknown, "Conceal thumbnails whose rating is unknown.", motionEnabled = settings.motion == "Standard")
+                                PrivacySwitch("Show purity badges on thumbnails", settings.showPurityBadges, model::purityBadges, "Label images with their content rating.", motionEnabled = settings.motion == "Standard")
                                 ActionButton(onClick = model::resetPrivacy, icon = R.drawable.ic_refresh) { Text("Reset privacy controls") }
                             }
                             SettingsGroup("Home defaults") {
@@ -220,7 +238,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                         }
                         SettingsSection.APPEARANCE -> {
                             SettingsGroup("Display") {
-                            SettingsDial("Mode", SettingsRepository.appearances, settings.appearance, settings.motion != "Off", "appearance_mode_dial", model::appearance)
+                            AppearanceModeChoices(settings.appearance, model::appearance)
                             key(showCustomTheme) {
                                 PaletteChoices(settings.palette, huePreview ?: settings.customHue, settings.gradientPoints, settings.motion != "Off") { name ->
                                     if (name == "Custom") showCustomTheme = true else model.palette(name)
@@ -233,11 +251,13 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             TextSizeSlider(settings.fontScale, model::fontScale)
                             }
                             SettingsGroup("Navigation dock") {
+                            DockAppearancePreview(settings, dockTintPreview ?: settings.dockTint, dockFrostPreview ?: settings.dockFrost, dockRefractionPreview ?: settings.dockRefraction)
                             SettingsDial("Dock style", SettingsRepository.dockGlassStyles, settings.dockGlassStyle, settings.motion != "Off", "dock_glass", model::dockGlassStyle)
                             if (settings.dockGlassStyle == "Glass") {
+                                DockEffectSlider("Tint", settings.dockTint, model::previewDockTint, model::dockTint)
                                 DockEffectSlider("Frost", settings.dockFrost, model::previewDockFrost, model::dockFrost)
                                 DockEffectSlider("Refraction", settings.dockRefraction, model::previewDockRefraction, model::dockRefraction)
-                                SettingsDescription("Refraction is available on Android 13 and later.")
+                                SettingsDescription("Tint 0 removes the color overlay. Icons gain an outline when needed for contrast. Refraction is available on Android 13 and later.")
                             }
                             }
                             SettingsGroup("Theme files") {
@@ -246,32 +266,12 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             }
                         }
                         SettingsSection.LAYOUT, SettingsSection.MOTION -> {
-                            FeedLayoutControls(settings, model::columns, model::corners, model::spacing, model::crop, model::motion)
-                            FeedNavigationControls(settings, model::dockOrbLeading)
+                            FeedLayoutControls(settings, model::columns, model::corners, model::spacing, model::crop, model::motion, model::dockOrbLeading)
                         }
                         SettingsSection.STORAGE -> {
-                            SettingsGroup("Backup & restore") {
-                            SettingsDescription("Export or restore Likes, Home defaults and saved filter presets. API keys and downloaded files are never included.")
-                            UserDataTransferActions(model)
-                            }
-                            SettingsGroup("Download folder") {
-                            val folderLabel = settings.downloadFolderUri?.let { value ->
-                                runCatching { android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(value)).substringAfter(':') }
-                                    .getOrNull()?.takeIf { it.isNotBlank() } ?: "Selected folder"
-                            } ?: "Pictures/Chromora"
-                            Text(folderLabel, style = MaterialTheme.typography.bodyMedium)
-                            SettingsDescription("Choose where saved wallpapers are written. Android grants access only to the folder you select.")
-                            ActionButton(onClick = onChooseDownloadFolder, icon = R.drawable.ic_folder) { Text("Choose download folder") }
-                            if (settings.downloadFolderUri != null) TextButton(onClick = onUseDefaultDownloadFolder) { Text("Use Pictures/Chromora") }
-                            if (settings.downloadFolderUri == null) TextButton(onClick = onFindExistingDownloads) { Text("Find existing images") }
-                            }
                             SettingsGroup("Image cache") {
                             val usage = cacheUsage
-                            val locale = LocalConfiguration.current.locales[0]
-                            Text(if (usage == null) "Checking cache usage…" else "${String.format(locale, "%.1f", usage.first.toDouble() / CACHE_MEGABYTE)} MB of ${usage.second / CACHE_MEGABYTE} MB used", style = MaterialTheme.typography.bodyMedium)
-                            if (usage != null && usage.second > 0) LinearProgressIndicator(
-                                progress = { (usage.first.toFloat() / usage.second).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().clip(CircleShape).semantics { contentDescription = "Image cache usage" })
+                            CacheUsageSummary(usage)
                             SettingsDial("Cache limit", cacheLimitOptions.map { "$it MB" }, "$cacheLimit MB", settings.motion != "Off", "cache_limit_dial") { model.cacheLimit(it.substringBefore(' ').toInt()) }
                             if (usage != null && usage.second != cacheLimit * CACHE_MEGABYTE) {
                                 Text("Restart Chromora to apply the new limit. The current limit remains ${usage.second / CACHE_MEGABYTE} MB until then.", style = MaterialTheme.typography.bodySmall)
@@ -280,24 +280,40 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             Text("Clear cached image previews and originals. Saved downloads and your API key stay on the device.", style = MaterialTheme.typography.bodyMedium)
                             ActionButton(onClick = model::clearCache, icon = R.drawable.ic_storage) { Text("Clear image cache") }
                             }
+                            SettingsGroup("Download folder") {
+                            val folderLabel = settings.downloadFolderUri?.let { value ->
+                                runCatching { android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(value)).substringAfter(':') }
+                                    .getOrNull()?.takeIf { it.isNotBlank() } ?: "Selected folder"
+                            } ?: "Pictures/Chromora"
+                            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Current folder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(folderLabel, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                            SettingsDescription("Choose where saved wallpapers are written. Android grants access only to the folder you select.")
+                            ActionButton(onClick = onChooseDownloadFolder, icon = R.drawable.ic_folder) { Text("Choose download folder") }
+                            if (settings.downloadFolderUri != null) TextButton(onClick = onUseDefaultDownloadFolder) { Text("Use Pictures/Chromora") }
+                            if (settings.downloadFolderUri == null) TextButton(onClick = onFindExistingDownloads) { Text("Find existing images") }
+                            }
                             SettingsGroup("Preloading") {
                             SettingsDial("Preload nearby wallpapers", SettingsRepository.preloadModes, settings.preloadMode, settings.motion != "Off", "preload_dial", model::preloadMode)
                             SettingsDescription("Preloading uses data to make swiping faster. Wi-Fi only is the default.")
                             }
+                            SettingsGroup("Backup & restore") {
+                            SettingsDescription("Export or restore Likes, Home defaults and saved filter presets. API keys and downloaded files are never included.")
+                            UserDataTransferActions(model)
+                            }
                         }
                         SettingsSection.EXPERIMENTAL -> {
-                            SettingsGroup("Wallpaper preview") {
-                            SettingsDescription("Experimental features may change or be removed.")
-                            PrivacySwitch("Free rotate wallpaper preview", settings.experimentalRotation, model::experimentalRotation)
-                            SettingsDescription("Rotate with two fingers when positioning a wallpaper.")
-                            }
+                            ExperimentalRotationSettings(settings.experimentalRotation, settings.motion == "Standard", model::experimentalRotation)
                         }
                         SettingsSection.ABOUT -> {
-                            SettingsGroup("About Chromora") {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ChromoraBrandMark(settings.selectedAppIcon, Modifier.size(52.dp))
-                                Text("Conjure your perfect screen.", style = MaterialTheme.typography.titleMedium)
-                            }
+                            AboutIdentity(settings.selectedAppIcon, settings.iconPackUnlocked, onBuildNumberTap)
+                            SettingsGroup("About & attribution") {
                             Text("Chromora is a wallpaper discovery app built around Wallhaven. Browse a live feed, search and filter by your preferences, then preview images before downloading or setting them as wallpaper.", style = MaterialTheme.typography.bodyMedium)
                             Text("Your Likes and app preferences are stored locally on this device. Wallpaper listings and image content are provided by Wallhaven and their contributors.", style = MaterialTheme.typography.bodySmall)
                             Text("Chromora is an independent app and is not affiliated with or endorsed by Wallhaven. Wallpapers are provided through Wallhaven and may be subject to rights held by their respective creators or other rights holders. Check the wallpaper's source and applicable license before sharing or reusing it.", style = MaterialTheme.typography.bodySmall)
@@ -313,12 +329,6 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                 }) { append("Wallhaven's contact page") }
                                 append(".")
                             }, style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = if (settings.iconPackUnlocked) Modifier else Modifier.clickable(onClick = onBuildNumberTap)
-                                    .semantics { role = Role.Button; contentDescription = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}" }
-                            )
                             }
                             if (settings.iconPackUnlocked) {
                                 SettingsGroup("Launcher icon") {
@@ -339,14 +349,14 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                             .clickable { haptics.selection(); model.selectAppIcon(icon) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(chromoraIconBackground(icon)), contentAlignment = Alignment.Center) {
                                                 val texture = when (icon) {
-                                                    2 -> R.drawable.ic_chromora_cyberpunk_circuit
+                                                    2 -> R.drawable.ic_chromora_cyberpunk_launcher_background
                                                     3 -> R.drawable.ic_chromora_aurora_sky
                                                     7 -> R.drawable.ic_chromora_retro_paper
                                                     else -> null
                                                 }
                                                 if (texture != null) Image(painterResource(texture), contentDescription = null,
                                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                                ChromoraBrandMark(icon, Modifier.size(60.dp))
+                                                ChromoraBrandMark(icon, Modifier.size(if (icon == 2 || icon == 8 || icon == 11) 64.dp else 60.dp))
                                             }
                                             Spacer(Modifier.height(4.dp))
                                             Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center)
@@ -436,8 +446,9 @@ private fun customIconName(icon: Int): String = when (icon) {
     2 -> "Cyberpunk"
     3 -> "Aurora"
     7 -> "Retro"
-    8 -> "Holo"
+    8 -> "Cosmic"
     10 -> "Pastel"
+    11 -> "Stained Glass"
     else -> "Spectrum"
 }
 
@@ -593,21 +604,26 @@ private fun IconPackUnlockedDialog(selectedIcon: Int, animate: Boolean, onDismis
 
 @Composable
 internal fun FeedLayoutControls(settings: AppSettings, onColumns: (Int) -> Unit, onCorners: (Int) -> Unit,
-    onSpacing: (Int) -> Unit, onCrop: (Boolean) -> Unit, onMotion: (String) -> Unit) {
-    SettingsGroup("Grid layout") {
+    onSpacing: (Int) -> Unit, onCrop: (Boolean) -> Unit, onMotion: (String) -> Unit, onOrbLeading: ((Boolean) -> Unit)? = null) {
+    SettingsGroup("Live preview") {
+        SettingsDescription("Illustration of your current phone grid settings. Larger screens adapt to the available width.")
         FeedGridPreview(settings)
+    }
+    SettingsGroup("Grid") {
         LayoutChoices("Phone columns", listOf("2", "3", "4", "5"), settings.columns.toString()) { onColumns(it.toInt()) }
-        Text("Larger screens adapt to the available width.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LayoutChoices("Thumbnail corners", listOf("0 dp", "8 dp", "16 dp", "24 dp"), "${settings.corners} dp") { onCorners(it.substringBefore(' ').toInt()) }
         LayoutChoices("Spacing", listOf("Compact", "Comfortable", "Roomy"), when (settings.spacing) { 4 -> "Compact"; 16 -> "Roomy"; else -> "Comfortable" }) {
             onSpacing(when (it) { "Compact" -> 4; "Roomy" -> 16; else -> 10 })
         }
-        LayoutChoices("Thumbnail fit", listOf("Fit", "Fill"), if (settings.crop) "Fill" else "Fit") { onCrop(it == "Fill") }
-        Text("Fill crops images to cover their tiles; Fit shows the whole image.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    SettingsGroup("Images") {
+        LayoutChoices("Thumbnail corners", listOf("0 dp", "8 dp", "16 dp", "24 dp"), "${settings.corners} dp") { onCorners(it.substringBefore(' ').toInt()) }
+        ThumbnailFitChoices(settings.crop, onCrop)
+        SettingsDescription("Fill crops images to cover their tiles; Fit shows the whole image.")
+    }
+    if (onOrbLeading != null) FeedNavigationControls(settings, onOrbLeading)
     SettingsGroup("Motion") {
-        LayoutChoices("Go-to-top animation", listOf("Off", "Standard"), if (settings.motion == "Off") "Off" else "Standard", onMotion)
-        Text("System animation settings are respected.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LayoutChoices("App animations", listOf("Off", "Reduced", "Standard"), settings.motion, onMotion)
+        SettingsDescription("Controls animations across Chromora. System animation settings are respected.")
     }
 }
 
@@ -615,10 +631,122 @@ internal fun FeedLayoutControls(settings: AppSettings, onColumns: (Int) -> Unit,
 private fun FeedNavigationControls(settings: AppSettings, onOrbLeading: (Boolean) -> Unit) {
     SettingsGroup("Navigation") {
         LayoutChoices("Context orb position", listOf("Leading", "Trailing"), if (settings.dockOrbLeading) "Leading" else "Trailing") { onOrbLeading(it == "Leading") }
-        Text("Leading follows the start side of your language direction.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingsDescription("Leading follows the start side of your language direction.")
     }
 }
 
+@Composable
+private fun ThumbnailFitChoices(crop: Boolean, onCrop: (Boolean) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Thumbnail fit", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "Fit", true to "Fill").forEach { (value, label) ->
+                val selected = crop == value
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .selectable(selected, role = Role.RadioButton) { haptics.selection(); onCrop(value) }
+                    .semantics { contentDescription = "Thumbnail fit: $label" }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth(if (value) 1f else 0.65f).fillMaxHeight(if (value) 1f else 0.72f)
+                            .clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_wallpaper), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    Text(if (value) "Fill tile" else "Show whole image", style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+@Composable
+internal fun ThumbnailPrivacyPreview(settings: AppSettings) {
+    val options = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
+    val samples = listOf(Purity.SKETCHY to "Sketchy", Purity.NSFW to "NSFW", Purity.UNKNOWN to "Unknown")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Thumbnail preview", style = MaterialTheme.typography.labelLarge)
+        Text("Illustration only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            samples.forEach { (purity, label) ->
+                val blurred = MediaPolicy.presentation(purity, true, options, viewer = false) == MediaPresentation.BLURRED
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp))
+                        .semantics { contentDescription = "$label preview: ${if (blurred) "blurred" else "visible"}, ${if (settings.showPurityBadges) "badge shown" else "badge hidden"}" }) {
+                        ProtectedImageGate(purity = purity, allowed = true, options = options, viewer = false) {
+                            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                                MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))))
+                            Canvas(Modifier.fillMaxSize()) {
+                                val mountain = Path().apply { moveTo(0f, size.height); lineTo(size.width * 0.4f, size.height * 0.32f); lineTo(size.width * 0.65f, size.height * 0.64f); lineTo(size.width * 0.82f, size.height * 0.45f); lineTo(size.width, size.height * 0.7f); lineTo(size.width, size.height); close() }
+                                drawPath(mountain, Color(0xFF627596).copy(alpha = 0.75f))
+                            }
+                        }
+                        if (settings.showPurityBadges) {
+                            val colors = ratingColors(purity)
+                            Surface(modifier = Modifier.align(Alignment.BottomStart).padding(4.dp), shape = CircleShape,
+                                color = colors.background, contentColor = colors.foreground) {
+                                Text(label, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CacheUsageSummary(usage: Pair<Long, Long>?) {
+    val locale = LocalConfiguration.current.locales[0]
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Cache usage", style = MaterialTheme.typography.labelLarge)
+            Text(if (usage == null) "Checking cache usage…" else "${String.format(locale, "%.1f", usage.first.toDouble() / CACHE_MEGABYTE)} MB of ${usage.second / CACHE_MEGABYTE} MB used", style = MaterialTheme.typography.bodyMedium)
+            if (usage != null && usage.second > 0) LinearProgressIndicator(
+                progress = { (usage.first.toFloat() / usage.second).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().clip(CircleShape).semantics { contentDescription = "Image cache usage" })
+        }
+    }
+}
+
+@Composable
+internal fun AboutIdentity(icon: Int, unlocked: Boolean, onBuildTap: () -> Unit) {
+    SettingsGroup("Chromora") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChromoraBrandMark(icon, Modifier.size(52.dp), standalone = true)
+            Text("Conjure your perfect screen.", style = MaterialTheme.typography.titleMedium)
+        }
+        Text("Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.labelMedium,
+            modifier = if (unlocked) Modifier else Modifier.clickable(onClick = onBuildTap)
+                .semantics { role = Role.Button; contentDescription = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}" })
+    }
+}
+
+@Composable
+internal fun ExperimentalRotationSettings(enabled: Boolean, motionEnabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    SettingsGroup("Wallpaper preview") {
+        SettingsDescription("Experimental features may change or be removed.")
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val accent = MaterialTheme.colorScheme.primary
+                val panel = MaterialTheme.colorScheme.primaryContainer
+                Canvas(Modifier.size(58.dp)) {
+                    drawRoundRect(panel, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.18f))
+                    rotate(-15f) {
+                        drawRoundRect(accent.copy(alpha = 0.8f), topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.17f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.66f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.06f))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Rotate while positioning", style = MaterialTheme.typography.titleSmall)
+                    SettingsDescription("Use two fingers to rotate the wallpaper in the positioning preview.")
+                }
+            }
+        }
+        PrivacySwitch("Free rotate wallpaper preview", enabled, onChange, motionEnabled = motionEnabled)
+    }
+}
 @Composable
 private fun SettingsGroup(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
@@ -635,6 +763,33 @@ private fun SettingsDescription(text: String) {
 }
 
 @Composable
+internal fun DockAppearancePreview(settings: AppSettings, tint: Int, frost: Int, refraction: Int) {
+    val backdrop = rememberDockBackdrop(settings.dockGlassStyle == "Glass")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Dock preview", style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp))
+            .clearAndSetSemantics { contentDescription = "Dock preview: ${settings.dockGlassStyle}, tint $tint, frost $frost, refraction $refraction" }) {
+            Box(Modifier.fillMaxSize().dockBackdropSource(backdrop).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondaryContainer)))) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val hills = Path().apply {
+                        moveTo(0f, size.height); lineTo(0f, size.height * 0.65f); lineTo(size.width * 0.32f, size.height * 0.28f)
+                        lineTo(size.width * 0.58f, size.height * 0.64f); lineTo(size.width * 0.78f, size.height * 0.39f)
+                        lineTo(size.width, size.height * 0.6f); lineTo(size.width, size.height); close()
+                    }
+                    drawPath(hills, Color.Black.copy(alpha = 0.22f))
+                }
+            }
+            BottomPill(selected = "Settings", onHome = {}, onLibrary = {}, onSettings = {},
+                modifier = Modifier.align(Alignment.Center), motionEnabled = false,
+                orb = DockOrb("Preview search", R.drawable.ic_search, {}, emptyList()), orbLeading = settings.dockOrbLeading,
+                backdrop = backdrop, glassStyle = settings.dockGlassStyle, tint = tint, frost = frost, refraction = refraction)
+        }
+        SettingsDescription("Illustration only. Adjust the controls below to preview the dock.")
+    }
+}
+
+@Composable
 private fun FeedGridPreview(settings: AppSettings) {
     val gap = (settings.spacing * 0.45f).dp
     val corner = (settings.corners * 0.5f).dp
@@ -645,16 +800,20 @@ private fun FeedGridPreview(settings: AppSettings) {
         repeat(2) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 repeat(settings.columns) { column ->
-                    Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(corner)).background(colors[(row + column) % colors.size]), contentAlignment = Alignment.Center) {
-                        Box(Modifier.fillMaxWidth(if (settings.crop) 1f else 0.7f).height(if (settings.crop) 26.dp else 18.dp)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
+                    Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        val color = colors[(row + column) % colors.size]
+                        Canvas(Modifier.fillMaxWidth(if (settings.crop) 1f else 0.7f).fillMaxHeight(if (settings.crop) 1f else 0.72f)) {
+                            drawRect(color)
+                            val hills = Path().apply { moveTo(0f, size.height); lineTo(size.width * 0.38f, size.height * 0.3f); lineTo(size.width * 0.68f, size.height * 0.72f); lineTo(size.width * 0.82f, size.height * 0.48f); lineTo(size.width, size.height * 0.7f); lineTo(size.width, size.height); close() }
+                            drawPath(hills, Color(0xFF667A9E).copy(alpha = 0.7f))
+                            drawCircle(Color.White.copy(alpha = 0.7f), size.minDimension * 0.08f, androidx.compose.ui.geometry.Offset(size.width * 0.75f, size.height * 0.25f))
+                        }
                     }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun LayoutChoices(label: String, choices: List<String>, selected: String, onSelect: (String) -> Unit) {
     val haptics = rememberChromoraHaptics()
@@ -734,19 +893,64 @@ internal fun DockEffectSlider(label: String, value: Int, onPreview: (Int?) -> Un
 }
 
 @Composable
-internal fun PaletteChoices(selected: String, customHue: Int, customPoints: List<ThemePoint>, animate: Boolean, onSelect: (String) -> Unit) {
-    val palettes = SettingsRepository.palettes
-    val colors = palettes.map { name ->
-        if (name == "Custom" && customPoints.isNotEmpty()) customPoints[0].color() else paletteSwatches(name, customHue).first
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Colors", style = MaterialTheme.typography.titleSmall)
-        OptionDial(options = palettes, selectedIndex = palettes.indexOf(selected).coerceAtLeast(0), onSelect = { onSelect(palettes[it]) },
-            animate = animate, description = "Colors", tag = "appearance_palette_dial", modifier = Modifier.fillMaxWidth(), familyColors = colors,
-            centerFraction = 0.42f, uniformLabels = true)
+private fun ChoicePreviewCard(label: String, selected: Boolean, colors: Pair<Color, Color>, description: String, onClick: () -> Unit) {
+    Column(Modifier.width(104.dp).clip(RoundedCornerShape(14.dp))
+        .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .semantics { contentDescription = "$description: $label" }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)).background(
+            androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.first, colors.second))), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxWidth(0.7f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.7f)))
+                Box(Modifier.fillMaxWidth(0.65f).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.4f)))
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 
+@Composable
+internal fun AppearanceModeChoices(selected: String, onSelect: (String) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    val scroll = rememberScrollState()
+    val step = with(LocalDensity.current) { 112.dp.roundToPx() }
+    LaunchedEffect(selected) { scroll.scrollTo((SettingsRepository.appearances.indexOf(selected).coerceAtLeast(0) * step).coerceAtMost(scroll.maxValue)) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Mode", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup().testTag("appearance_mode_dial"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsRepository.appearances.forEach { mode ->
+                val colors = when (mode) {
+                    "Light" -> Color(0xFFE8E7FB) to Color(0xFF9296D4)
+                    "Dark" -> Color(0xFF45445D) to Color(0xFF171722)
+                    "AMOLED" -> Color(0xFF181820) to Color.Black
+                    else -> Color(0xFFBFC4E5) to Color(0xFF32344D)
+                }
+                ChoicePreviewCard(mode, mode == selected, colors, "Mode") { haptics.selection(); onSelect(mode) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PaletteChoices(selected: String, customHue: Int, customPoints: List<ThemePoint>, animate: Boolean, onSelect: (String) -> Unit) {
+    val haptics = rememberChromoraHaptics()
+    val scroll = rememberScrollState()
+    val step = with(LocalDensity.current) { 112.dp.roundToPx() }
+    LaunchedEffect(selected) { scroll.scrollTo((SettingsRepository.palettes.indexOf(selected).coerceAtLeast(0) * step).coerceAtMost(scroll.maxValue)) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Colors", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup().testTag("appearance_palette_dial"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsRepository.palettes.forEach { name ->
+                val colors = if (name == "Custom" && customPoints.isNotEmpty()) customPoints[0].color() to customPoints[0].color()
+                    else paletteSwatches(name, customHue)
+                ChoicePreviewCard(name, name == selected, colors, "Colors") { haptics.selection(); onSelect(name) }
+            }
+        }
+    }
+}
 @Composable
 internal fun SettingsPageHeader(section: SettingsSection, onBack: () -> Unit) {
     val displayedSection = if (section == SettingsSection.MOTION) SettingsSection.LAYOUT else section
@@ -875,13 +1079,14 @@ private fun ChoiceGroup(label: String, choices: List<String>, selected: String, 
 }
 
 @Composable
-private fun PrivacySwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, description: String? = null) {
+private fun PrivacySwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, description: String? = null, motionEnabled: Boolean = true) {
     val haptics = rememberChromoraHaptics()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall)
             description?.let { SettingsDescription(it) }
         }
-        Switch(checked = checked, onCheckedChange = { haptics.selection(); onChange(it) })
+        ChromoraToggle(checked = checked, onCheckedChange = { haptics.selection(); onChange(it) },
+            modifier = Modifier.semantics { contentDescription = label }, motionEnabled = motionEnabled && ValueAnimator.areAnimatorsEnabled())
     }
 }

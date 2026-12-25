@@ -19,8 +19,12 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 
 ## At a glance
 
+- **Icon-matched header:** Home and search results display the selected launcher's matching illustrated wordmark, adapted for light and dark backgrounds.
+- **Account:** The optional Wallhaven connection uses a status-first page with key management, setup help and privacy details.
+- **Settings toggles:** Split-capsule switches use the active theme, keep touch feedback within the track and show a minus or check to make their state clear.
+- **Wallpaper positioning:** Choose a composition guide from the guide picker, or use Full preview and Back to editing to hide and restore the controls. With experimental free rotation enabled, select both Home and Lock to adjust each screen's rotation independently; positioning and zoom remain shared.
 - **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
-- **Floating dock:** Use the icon-only main navigation dock to switch pages; the floppy-disk icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
+- **Floating dock:** A subtly outlined, theme-aware highlight follows the dock and context-button curves and flows between selected items; the dock has no drop shadow. Use the icon-only main navigation dock to switch pages; the floppy-disk icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
 - **Library orb:** Tap to choose All, Liked or Downloaded, or to refresh downloads. The current view appears beneath the Library title.
 - **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
 - **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; Sketchy and NSFW labels appear beside the resolution, and a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
@@ -30,17 +34,17 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Compact navigation:** The theme-colored liquid droplet squeezes and fluidly rebounds between destinations and settles into a varied shape at each destination, with independently drifting glints at rest. The dock adapts as the context orb merges away on pages without an action; motion settings can disable the animation.
 - **Accessible dock:** Main destinations and the context orb have 48 dp touch targets, and the orb position follows the layout direction.
 - **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders, with Frost set to 30 by default. Refraction requires Android 13 or later.
-- **Glass icons:** On supported devices, inactive dock and radial icons adapt to the brightness of the page and content behind them; other devices use the theme's icon color.
+- **Glass icons:** Dock and radial icons use a steady theme-aware color. The Glass controls include a tint slider from 0 to 100; icons gain a contrasting edge when needed.
 - **Context actions:** Radial actions emerge from the orb and match the dock's Glass or Solid style and effects. Tap the close orb, tap outside, or use Back to dismiss; reduced motion uses an immediate transition.
 - **Search selection:** The dock highlights the context orb while Search & filters or text search results are open; filter-only results select Home.
 - **Refine a search:** Reopen Search & filters from results to keep the search text while adjusting filters, or use the field's clear button. Returning to Home ends the search.
 - **Discover:** Browse the latest SFW wallpapers, search and filter by category, size, color, ratio and more, or open a shared Wallhaven link directly.
 - **Recent searches:** Tap a recent search to put it in the search field and adjust filters before searching; remove individual searches or clear the whole history. Search and filter sections use colors derived from your selected theme, with distinct category icons.
-- **Sort and color:** Drag through looping dials or tap a neighboring choice. Color families tint the dial highlight; choose a shade to apply it.
+- **Sort and color:** Open the choice row to select a sort order or color family, then choose a shade to apply it.
 - **Set Home defaults:** Use Set as Default below the search filters to save the selected filters for future Home browsing; search text is not included.
 - **Make it yours:** Explore themes, colors, layout and motion settings. Preview and position an image before applying it to your Home screen, Lock screen, or both.
-- **Appearance dials:** Swipe through display modes and color themes; the theme dial previews each palette in its highlight.
-- **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; carousels give the selected option extra space.
+- **Appearance choices:** Browse preview cards for display modes and color themes.
+- **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; short lists use segmented buttons and longer lists open selection sheets.
 - **Settings groups:** Account, privacy, appearance, storage, experimental and About pages group related controls into clearly labeled sections.
 - **Settings feedback:** The overview summarizes key choices, Glass sliders preview as you drag, and cache usage is shown against the active limit.
 - **About:** Chromora's orange dancing cat appears in Links & support, or beside the launcher icon choices after those are unlocked.
@@ -48,19 +52,19 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Theme actions:** Export, import or reset appearance and feed layout settings together in Appearance.
 - **Text size:** Adjust app text from 90% to 120% in 5% steps in Appearance.
 - **Custom colors:** Choose one, two or three points on a segmented harmony ring; the popup itself responds as you edit. Wheel artwork and background textures are cached to keep dragging responsive. Light, dark and AMOLED modes are available in the editor. AMOLED uses a black background and a single color point.
-- **Grid layout:** Adjust thumbnail fit, corners, spacing, column count and the go-to-top animation in Feed layout.
+- **Grid layout:** Adjust thumbnail fit, corners, spacing, column count and app-wide animation settings in Feed layout.
 - **Settings at a glance:** Each settings category has a distinct icon color that adapts to light and dark themes and appears on its page.
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
-- **Compose the crop:** The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
+- **Compose the crop:** Use the immersive preview to position the wallpaper; Preview hides controls, and Next lets you select Home, Lock or both. Floating controls follow the dock Glass/Solid, Tint, Frost and Refraction settings. The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
 - **Adaptive guides:** Composition lines adapt to light and dark parts of the wallpaper preview.
 - **Browse in the viewer:** Open grid wallpapers with a zoom transition and swipe between cached wallpaper previews with a spring handoff, pinch around a chosen point to zoom up to 16× fit-to-height scale, focus a tapped area with animated double-tap fit-height, interrupt it with a pinch, and optionally preload neighbors.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
 - **Control your experience:** Configure thumbnail blur, optional app lock, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
-- **Storage choices:** Use carousels to choose the cache limit and wallpaper preloading behavior.
-- **Personalize the launcher:** After unlocking the alternate icons, choose adaptive icon styles with centered, distinct layered marks, including neon Cyberpunk, flowing Aurora and iridescent Holo designs, with matching loading screens and animations.
-- Unknown-rated images remain hidden in the viewer until their rating is known.
+- **Storage choices:** Use segmented buttons to choose the cache limit and wallpaper preloading behavior.
+- **Personalize the launcher:** After unlocking the alternate icons, choose adaptive icon styles with centered, distinct layered marks, including circuitry-framed neon Cyberpunk, flowing Aurora and nebula-inspired Cosmic and Stained Glass designs, with matching loading screens and animations; Cyberpunk uses a neon circuit scan, and Cosmic and Stained Glass have standalone marks in Home and About.
+- Unknown-rated remote images remain hidden in the viewer. Opening a local image reveals it; the rating control marks unknown purity.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
-- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Use the viewer's rating icon to review or change a local rating. Eligible filename-rated downloads can be checked against the original Wallhaven file; unknown ratings show an animated warning.
+- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Downloaded images remain viewable and zoomable from their local files if Wallhaven removes the original or is unavailable. Use the viewer's rating icon to review or change a local rating. Eligible filename-rated downloads can be checked against the original Wallhaven file; unknown ratings show an animated warning.
 - **Search limitations:** Tag lookup is unavailable because Wallhaven has no documented tag-search API; use text search instead. Tags with an ID in wallpaper details can be used to search.
 - **Content protection:** Unknown-rated thumbnails are blurred by default and unknown downloads are blocked. NSFW requires a verified API key.
 - **Local data:** Wallhaven does not document remote favorite or collection writes. The Library shows local Likes and downloads.
@@ -96,3 +100,11 @@ Pull requests run the configured app unit tests with `./gradlew :app:test` (curr
 Report a problem through **Settings → About Chromora → Report a bug** or [GitHub Issues](https://github.com/vijay-krishna-ankit/chromora/issues).
 
 Chromora's own source code is licensed under the [Apache License 2.0](LICENSE). Third-party assets and dependencies have their own terms; see the [third-party notices](app/src/main/assets/licenses/THIRD-PARTY-NOTICES.txt) and [asset and dependency review](docs/FDROID_REVIEW.md). Chromora uses the Lexend typeface under the SIL Open Font License; see [its license and attribution](LICENSES/Lexend-OFL.txt).
+
+
+
+Account, About and Experimental settings group connection status, app information and the rotation preview for easier navigation.
+
+Content privacy includes an illustration-only preview of thumbnail blur and badges. Storage groups cache usage, downloads, preloading and backup controls.
+
+Feed Layout groups grid, image, navigation and app animation settings with illustrative previews. Appearance includes a live dock preview for Glass controls.

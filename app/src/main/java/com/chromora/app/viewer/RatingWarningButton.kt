@@ -27,7 +27,7 @@ internal fun RatingWarningButton(purity: Purity, animate: Boolean, onClick: () -
         pulse
     } else 1f
     IconButton(onClick = onClick) {
-        Icon(painterResource(if (unknown) R.drawable.ic_error else R.drawable.ic_content_rating),
+        Icon(painterResource(R.drawable.ic_content_rating),
             contentDescription = if (unknown) "Review image rating" else "Change image rating",
             tint = if (unknown) Color(0xFFFFCA4B) else Color(0xFFBFC1CA),
             modifier = Modifier.size(23.dp).graphicsLayer { scaleX = scale; scaleY = scale })
