@@ -13,6 +13,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.geometry.Offset
 import com.chromora.app.data.Filters
+import com.chromora.app.settings.AppearanceModeChoices
 import com.chromora.app.settings.PaletteChoices
 import com.chromora.app.settings.SettingsRepository
 import com.chromora.app.settings.TextSizeSlider
@@ -42,6 +43,15 @@ class SortCarouselTest {
         rule.runOnIdle { org.junit.Assert.assertEquals(preview, saved) }
     }
 
+    @Test fun tintSliderCanPreviewAndSaveZero() {
+        var preview: Int? = null
+        var saved: Int? = null
+        rule.setContent { MaterialTheme { DockEffectSlider("Tint", 60, { preview = it }, { saved = it }) } }
+        rule.onNodeWithContentDescription("Tint").performTouchInput { down(Offset(width * 0.6f, center.y)); moveTo(Offset(1f, center.y)) }
+        rule.runOnIdle { org.junit.Assert.assertEquals(0, preview); org.junit.Assert.assertNull(saved) }
+        rule.onNodeWithContentDescription("Tint").performTouchInput { up() }
+        rule.runOnIdle { org.junit.Assert.assertEquals(0, saved) }
+    }
     @Test fun feedChoicesWrapForNarrowLargeText() {
         var settings by mutableStateOf(AppSettings())
         val density = rule.density.density
@@ -64,9 +74,8 @@ class SortCarouselTest {
             SettingsDial("Preload nearby wallpapers", SettingsRepository.preloadModes, preload, false, "preload_dial") { preload = it }
             ThemeActionButtons({ action = "export" }, { action = "import" }, { action = "reset" })
         } } }
-        listOf("cache_limit_dial", "preload_dial").forEach { tag ->
-            rule.onNodeWithTag(tag).performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.3f, durationMillis = 500) }
-        }
+        rule.onNodeWithContentDescription("Cache limit: 512 MB").performClick().assertIsSelected()
+        rule.onNodeWithContentDescription("Preload nearby wallpapers: Any network").performClick().assertIsSelected()
         rule.runOnIdle { org.junit.Assert.assertEquals("512 MB", cache); org.junit.Assert.assertEquals("Any network", preload) }
         listOf("Export theme" to "export", "Import theme" to "import", "Reset" to "reset").forEach { (label, expected) ->
             rule.onNodeWithText(label).performClick()
@@ -80,16 +89,17 @@ class SortCarouselTest {
             FeedLayoutControls(settings, { settings = settings.copy(columns = it) }, { settings = settings.copy(corners = it) },
                 { settings = settings.copy(spacing = it) }, { settings = settings.copy(crop = it) }, { settings = settings.copy(motion = it) })
         } } }
-        listOf("Phone columns: 3", "Thumbnail corners: 24 dp", "Spacing: Roomy", "Thumbnail fit: Fit", "Go-to-top animation: Off").forEach { choice ->
+        listOf("Phone columns: 3", "Thumbnail corners: 24 dp", "Spacing: Roomy", "Thumbnail fit: Fit", "App animations: Off").forEach { choice ->
             rule.onNodeWithContentDescription(choice).performScrollTo().performClick().assertIsSelected()
         }
         rule.onNodeWithContentDescription("Grid preview: 3 columns, fit").assertExists()
+        rule.onNodeWithContentDescription("App animations: Reduced").performScrollTo().performClick().assertIsSelected()
         rule.runOnIdle {
             org.junit.Assert.assertEquals(3, settings.columns)
             org.junit.Assert.assertEquals(24, settings.corners)
             org.junit.Assert.assertEquals(16, settings.spacing)
             org.junit.Assert.assertFalse(settings.crop)
-            org.junit.Assert.assertEquals("Off", settings.motion)
+            org.junit.Assert.assertEquals("Reduced", settings.motion)
         }
     }
 
@@ -101,57 +111,39 @@ class SortCarouselTest {
         rule.onNodeWithText("105%").assertIsDisplayed()
     }
 
-    @Test fun appearanceDialsChangeModeAndOfferCustomEditor() {
+    @Test fun appearanceCardsChangeModeAndOfferCustomEditor() {
         var mode by mutableStateOf("System")
         var requestedPalette by mutableStateOf("")
         rule.setContent { MaterialTheme { Column {
-            OptionDial(SettingsRepository.appearances, SettingsRepository.appearances.indexOf(mode), { mode = SettingsRepository.appearances[it] },
-                animate = false, description = "Mode", tag = "appearance_mode_dial")
+            AppearanceModeChoices(mode) { mode = it }
             PaletteChoices("System", 260, emptyList(), animate = false) { requestedPalette = it }
         } } }
-        rule.onNodeWithContentDescription("Mode System, option 1 of 4. Swipe or tap an adjacent option to change.").performTouchInput { swipeLeft() }
+        rule.onNodeWithContentDescription("Mode: Light").performClick().assertIsSelected()
         rule.runOnIdle { org.junit.Assert.assertEquals("Light", mode) }
-        rule.onNodeWithContentDescription("Colors System, option 1 of 10. Swipe or tap an adjacent option to change.").performTouchInput { swipeRight() }
+        rule.onNodeWithContentDescription("Colors: Custom").performScrollTo().performClick()
         rule.runOnIdle { org.junit.Assert.assertEquals("Custom", requestedPalette) }
     }
 
-    @Test fun colorDialChangesFamilyWithoutChangingSelectedShade() {
+    @Test fun colorFamilySelectionDoesNotChangeSelectedShade() {
         var color by mutableStateOf("660000")
         rule.setContent { MaterialTheme { Column { ColorPalette(color, animate = false) { color = it } } } }
-        rule.onNodeWithContentDescription("Color family Reds, option 1 of 6. Swipe or tap an adjacent option to change.").performTouchInput { swipeRight() }
-        rule.onNodeWithContentDescription("Color family Neutrals, option 6 of 6. Swipe or tap an adjacent option to change.").assertExists()
+        rule.onNodeWithContentDescription("Color family: Reds").performClick()
+        rule.onNodeWithText("Neutrals").performScrollTo().performClick()
         rule.runOnIdle { org.junit.Assert.assertEquals("660000", color) }
         rule.onNodeWithContentDescription("Black").performClick()
         rule.runOnIdle { org.junit.Assert.assertEquals("000000", color) }
     }
 
-    @Test fun optionsMoveBeforeFingerIsReleased() {
+    @Test fun sortDialogSelectsToplistAndPeriod() {
         var filters by mutableStateOf(Filters())
         rule.setContent { MaterialTheme { Column { SortFilterControls(filters, { filters = it }, animate = false) } } }
-        val initialLeft = rule.onNodeWithText("Latest").fetchSemanticsNode().boundsInRoot.left
-        rule.onNodeWithTag("sort_dial").performTouchInput { down(center); moveBy(Offset(-80f, 0f)) }
-        val draggedLeft = rule.onNodeWithText("Latest").fetchSemanticsNode().boundsInRoot.left
-        org.junit.Assert.assertTrue("The option should move while the finger is down", draggedLeft < initialLeft)
-        rule.onNodeWithTag("sort_dial").performTouchInput { up() }
-    }
-
-    @Test fun carouselSupportsSwipeAdjacentOptionsAndToplistPeriod() {
-        var filters by mutableStateOf(Filters())
-        rule.setContent { MaterialTheme { Column { SortFilterControls(filters, { filters = it }, animate = false) } } }
-        rule.onNodeWithText("Toplist").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Sort by Latest, option 1 of 6. Swipe or tap an adjacent option to change.").performTouchInput { swipeRight() }
-        rule.onNodeWithContentDescription("Sort by Toplist, option 6 of 6. Swipe or tap an adjacent option to change.").performTouchInput { swipeLeft() }
-        rule.onNodeWithContentDescription("Sort by Latest, option 1 of 6. Swipe or tap an adjacent option to change.").assertExists()
-        rule.onNodeWithText("Relevance").performClick()
-        rule.onNodeWithContentDescription("Sort by Relevance, option 2 of 6. Swipe or tap an adjacent option to change.")
-            .performTouchInput { swipeLeft() }
-        rule.onNodeWithContentDescription("Sort by Random, option 3 of 6. Swipe or tap an adjacent option to change.").assertExists()
-        listOf("Views", "Favorites", "Toplist").forEach { rule.onNodeWithText(it).performClick() }
+        rule.onNodeWithContentDescription("Sort by: Latest").performClick()
+        rule.onNodeWithText("Toplist").performScrollTo().performClick()
         rule.onNodeWithText("Toplist period").assertIsDisplayed()
-        rule.onNodeWithText("Latest").performClick()
-        rule.onNodeWithContentDescription("Sort by Latest, option 1 of 6. Swipe or tap an adjacent option to change.").assertExists()
-        rule.onNodeWithText("Toplist").performClick()
-        rule.onNodeWithText("Favorites").performClick()
+        rule.onNodeWithText("1y").performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals("toplist", filters.sorting); org.junit.Assert.assertEquals("1y", filters.topRange) }
+        rule.onNodeWithContentDescription("Sort by: Toplist").performClick()
+        rule.onNodeWithText("Favorites").performScrollTo().performClick()
         rule.onNodeWithText("Toplist period").assertDoesNotExist()
     }
 }

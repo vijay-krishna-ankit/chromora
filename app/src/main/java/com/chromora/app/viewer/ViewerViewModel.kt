@@ -51,7 +51,15 @@ internal fun shouldPreload(mode: String, hasInternet: Boolean, isWifi: Boolean):
 internal fun mayPreload(wallpaper: Wallpaper, authenticated: Boolean): Boolean =
     MediaPolicy.mayDownload(wallpaper.purity, true, authenticated)
 
+internal fun viewerDetailFailure(id: String, fallback: Wallpaper?, localAvailable: Boolean, error: Exception): ViewerState =
+    if (localAvailable && fallback?.id == id) ViewerState(id = id, detail = localViewerDetail(fallback))
+    else if (error is java.io.IOException && fallback?.id == id)
+        ViewerState(id = id, offline = true, detail = localViewerDetail(fallback), message = "Offline · cached details. Connect to load the original image.")
+    else ViewerState(id = id, error = friendlyError(error))
 private data class PreparedViewerImage(val id: String, val url: String, val image: coil3.Image)
+
+internal fun localViewerDetail(wallpaper: Wallpaper): WallpaperDetail =
+    WallpaperDetail(wallpaper, null, null, null, null, null, emptyList())
 
 data class ViewerState(val id: String? = null, val detail: WallpaperDetail? = null, val loading: Boolean = false,
     val error: String? = null, val offline: Boolean = false, val downloading: Boolean = false, val progress: Int? = null, val savedUri: Uri? = null, val message: String? = null)
@@ -124,20 +132,16 @@ class ViewerViewModel @Inject constructor(private val repository: WallhavenRepos
             } catch (e: CancellationException) { throw e } catch (_: Exception) { /* The viewer will retry when opened. */ }
         }
     }
-    fun open(id: String, fallback: Wallpaper? = null, force: Boolean = false) {
+    fun open(id: String, fallback: Wallpaper? = null, force: Boolean = false, localAvailable: Boolean = false) {
         if (mutable.value.downloading || (!force && mutable.value.id == id && (mutable.value.detail != null || mutable.value.loading))) return
         loadJob?.cancel()
         val cached = if (force) null else cachedDetails[id]
         if (cached != null) { mutable.value = ViewerState(id = id, detail = cached); return }
-        mutable.value = ViewerState(id = id, loading = true)
+        mutable.value = ViewerState(id = id, loading = true, detail = if (localAvailable && fallback != null) localViewerDetail(fallback) else null)
         loadJob = viewModelScope.launch {
             try { val detail = repository.wallpaperDetail(id); cachedDetails[id] = detail; mutable.update { it.copy(detail = detail, loading = false) } }
             catch (e: CancellationException) { throw e }
-              catch (e: Exception) {
-                if (e is java.io.IOException && fallback != null && fallback.id == id)
-                    mutable.update { it.copy(loading = false, offline = true, detail = WallpaperDetail(fallback, null, null, null, null, null, emptyList()), message = "Offline · cached details. Connect to load the original image.") }
-                else mutable.update { it.copy(loading = false, error = friendlyError(e)) }
-              }
+              catch (e: Exception) { mutable.value = viewerDetailFailure(id, fallback, localAvailable, e) }
         }
     }
     fun retry() { mutable.value.id?.let { open(it, mutable.value.detail?.wallpaper, force = true) } }

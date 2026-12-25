@@ -33,8 +33,8 @@ import com.chromora.app.data.Purity
 @OptIn(ExperimentalFoundationApi::class)
 fun ProtectedImageGate(purity: Purity, allowed: Boolean, options: PrivacyOptions, viewer: Boolean,
     onOpen: (() -> Unit)? = null, onVisibilityChanged: ((Boolean) -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null, motionEnabled: Boolean = false, content: @Composable BoxScope.() -> Unit) {
-    val presentation = MediaPolicy.presentation(purity, allowed, options, viewer)
+    onLongClick: (() -> Unit)? = null, motionEnabled: Boolean = false, localFile: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    val presentation = MediaPolicy.presentation(purity, allowed, options, viewer, localFile)
     SideEffect { onVisibilityChanged?.invoke(presentation == MediaPresentation.VISIBLE) }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()

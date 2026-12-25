@@ -11,8 +11,10 @@ class ThemeBackupTest {
         }
         val old = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace(",\"dockGlassStyle\":\"Glass\"", "")
         assertEquals("Glass", ThemeBackupCodec.decode(old).dockGlassStyle)
-        val custom = ThemeBackup.fromSettings(AppSettings(dockFrost = 25, dockRefraction = 80))
+        val custom = ThemeBackup.fromSettings(AppSettings(dockFrost = 25, dockRefraction = 80, dockTint = 0))
         assertEquals(custom, ThemeBackupCodec.decode(ThemeBackupCodec.encode(custom)))
+        val beforeTint = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace(",\"dockTint\":60", "")
+        assertEquals(DEFAULT_DOCK_TINT, ThemeBackupCodec.decode(beforeTint).dockTint)
         val legacy = ThemeBackupCodec.encode(ThemeBackup.fromSettings(AppSettings())).replace("\"dockGlassStyle\":\"Glass\"", "\"dockGlassStyle\":\"Frosted\"").replace(",\"dockFrost\":30", "").replace(",\"dockRefraction\":50", "")
         assertEquals(50, ThemeBackupCodec.decode(legacy).dockFrost)
         assertEquals("Glass", ThemeBackupCodec.decode(legacy).dockGlassStyle)

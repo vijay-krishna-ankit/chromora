@@ -1,6 +1,7 @@
 package com.chromora.app.viewer
 
 import android.app.WallpaperManager
+import androidx.activity.compose.BackHandler
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
@@ -13,6 +14,10 @@ import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -20,9 +25,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -35,6 +45,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
+import com.chromora.app.DockBackdrop
+import com.chromora.app.LiquidDockBackdrop
+import com.chromora.app.dockBackdropSource
+import com.chromora.app.dockGlassStyle
+import com.chromora.app.rememberDockBackdrop
+import com.chromora.app.settings.AppSettings
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -112,6 +128,16 @@ internal fun renderFramedRegion(bitmap: Bitmap, region: Rect, frame: WallpaperFr
     } catch (error: Exception) { output.recycle(); throw error }
 }
 
+internal data class WallpaperRotationTarget(val flags: Int, val rotation: Float)
+
+internal fun wallpaperRotationTargets(home: Boolean, lock: Boolean, homeRotation: Float, lockRotation: Float): List<WallpaperRotationTarget> = when {
+    home && lock && homeRotation == lockRotation -> listOf(WallpaperRotationTarget(WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK, homeRotation))
+    else -> buildList {
+        if (home) add(WallpaperRotationTarget(WallpaperManager.FLAG_SYSTEM, homeRotation))
+        if (lock) add(WallpaperRotationTarget(WallpaperManager.FLAG_LOCK, lockRotation))
+    }
+}
+
 private data class ImageInfo(val rawWidth: Int, val rawHeight: Int, val orientation: Int) {
     val width get() = if (orientationSwapsDimensions(orientation)) rawHeight else rawWidth
     val height get() = if (orientationSwapsDimensions(orientation)) rawWidth else rawHeight
@@ -125,7 +151,7 @@ private enum class CompositionGuide(val label: String) {
 }
 
 @Composable
-fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onApplied: () -> Unit, enableRotation: Boolean = false) {
+fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onApplied: () -> Unit, enableRotation: Boolean = false, dockSettings: AppSettings = AppSettings()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val manager = remember { WallpaperManager.getInstance(context) }
@@ -138,6 +164,9 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
     var positionY by remember(uri) { mutableFloatStateOf(0f) }
     var zoom by remember(uri) { mutableFloatStateOf(1f) }
     var rotation by remember(uri) { mutableFloatStateOf(0f) }
+    var homeRotation by remember(uri) { mutableFloatStateOf(0f) }
+    var lockRotation by remember(uri) { mutableFloatStateOf(0f) }
+    var rotationTarget by remember(uri) { mutableStateOf<String?>(null) }
     val previewRequest = remember(context, uri) { ImageRequest.Builder(context).data(uri).size(4096).build() }
     val previewPainter = rememberAsyncImagePainter(previewRequest)
     var home by remember { mutableStateOf(true) }
@@ -146,6 +175,11 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
     var error by remember { mutableStateOf<String?>(null) }
     var guide by remember { mutableStateOf(CompositionGuide.THIRDS) }
     var guideMenuOpen by remember { mutableStateOf(false) }
+    var controlsVisible by remember(uri) { mutableStateOf(true) }
+    var destinationStep by remember(uri) { mutableStateOf(false) }
+    var activePanel by remember(uri) { mutableStateOf<String?>(null) }
+    var showGestureHint by remember(uri) { mutableStateOf(true) }
+    val backdrop = rememberDockBackdrop(dockSettings.dockGlassStyle == "Glass")
     LaunchedEffect(uri) {
         info = withContext(Dispatchers.IO) {
             runCatching {
@@ -160,28 +194,41 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
         }
         if (info == null) error = "Could not read the wallpaper image."
     }
-    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false,
-        securePolicy = if (sensitive) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)) {
-        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(12.dp), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wallpaper preview", style = MaterialTheme.typography.titleLarge)
-                    TextButton(enabled = !busy, onClick = onClose) { Text("Close") }
-                }
-                Text(if (enableRotation) "Pinch to zoom, twist to rotate, and drag to position." else "Pinch or use the slider to zoom; drag to position.", style = MaterialTheme.typography.bodySmall)
-                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+    fun handleBack() {
+        if (busy) return
+        when {
+            destinationStep -> destinationStep = false
+            activePanel != null -> activePanel = null
+            !controlsVisible -> controlsVisible = true
+            rotationTarget != null -> { rotationTarget = null; destinationStep = true }
+            else -> onClose()
+        }
+    }
+    Dialog(onDismissRequest = ::handleBack, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false, securePolicy = if (sensitive) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)) {
+        BackHandler(enabled = !busy, onBack = ::handleBack)
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val ratio = screenWidth.toFloat() / screenHeight
                     val previewWidth = minOf(maxWidth, maxHeight * ratio)
                     Box(Modifier.width(previewWidth).aspectRatio(ratio).testTag("wallpaper-apply-viewport").clipToBounds()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.background(Color.Black)
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.dockBackdropSource(backdrop).background(Color.Black)
                         .onSizeChanged { viewport = it }
-                        .pointerInput(uri, info, viewport, busy, enableRotation) {
+                        .pointerInput(uri, info, viewport, busy, enableRotation, destinationStep) {
                             detectTransformGestures { _, pan, zoomChange, rotationChange ->
-                                if (!busy) {
+                                if (!busy && !destinationStep) {
+                                    if (pan != Offset.Zero || zoomChange != 1f || rotationChange != 0f) showGestureHint = false
                                     val image = info
                                     val updatedZoom = (zoom * zoomChange).coerceIn(1f, 4f)
                                     zoom = updatedZoom
-                                    if (enableRotation) rotation = ((rotation + rotationChange + 540f) % 360f) - 180f
+                                    if (enableRotation && rotationChange != 0f) {
+                                        rotation = ((rotation + rotationChange + 540f) % 360f) - 180f
+                                        when (rotationTarget) {
+                                            "Home" -> homeRotation = rotation
+                                            "Lock" -> lockRotation = rotation
+                                            else -> { homeRotation = rotation; lockRotation = rotation }
+                                        }
+                                    }
                                     if (image != null && viewport.width > 0 && viewport.height > 0) {
                                         val frame = wallpaperFraming(image.width, image.height, viewport.width, viewport.height, rotation, updatedZoom, positionX, positionY)
                                         val angle = Math.toRadians(rotation.toDouble())
@@ -206,7 +253,7 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
                                 }) { with(previewPainter) { draw(Size(image.width.toFloat(), image.height.toFloat())) } }
                             }
                         }
-                        Canvas(Modifier.matchParentSize()) {
+                        if (controlsVisible && !destinationStep) Canvas(Modifier.matchParentSize()) {
                             val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
                             // Difference blending adapts to the local image, including mixed light/dark areas.
                             val gridColor = Color.White.copy(alpha = 0.9f)
@@ -267,58 +314,183 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Composition guide", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                    Box {
-                        TextButton(onClick = { guideMenuOpen = true }, enabled = !busy) { Text("${guide.label} ▾") }
-                        DropdownMenu(expanded = guideMenuOpen, onDismissRequest = { guideMenuOpen = false }) {
-                            CompositionGuide.entries.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.label) }, onClick = { guide = option; guideMenuOpen = false })
+
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                WallpaperControlSurface(dockSettings, backdrop) {
+                    WallpaperTextButton(if (!controlsVisible && !destinationStep) "Back to editing" else if (destinationStep || rotationTarget != null) "Back" else "Close", enabled = !busy, onClick = { if (!controlsVisible && !destinationStep) controlsVisible = true else if (destinationStep) destinationStep = false else if (rotationTarget != null) { rotationTarget = null; destinationStep = true } else onClose() })
+                }
+            }
+            if (controlsVisible && !destinationStep && rotationTarget != null) {
+                WallpaperControlSurface(dockSettings, backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp, start = 16.dp, end = 16.dp)) {
+                    Text("Editing $rotationTarget rotation: ${rotation.roundToInt()}° · twist to rotate", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
+                }
+            }
+            if (controlsVisible && !destinationStep && showGestureHint && rotationTarget == null) {
+                WallpaperControlSurface(dockSettings, backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp, start = 16.dp, end = 16.dp)) {
+                    Text(if (enableRotation) "Drag to position · pinch to zoom · twist to rotate" else "Drag to position · pinch to zoom",
+                        Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
+                }
+            }
+            if (destinationStep) {
+                WallpaperControlSurface(dockSettings, backdrop, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Choose where to apply", style = wallpaperLabelStyle(MaterialTheme.typography.titleMedium))
+                        Text("Select Home, Lock, or both.", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = home, onClick = { home = !home; if (home && !lock) rotation = homeRotation else if (!home && lock) rotation = lockRotation }, enabled = !busy, label = { Text("Home") })
+                            FilterChip(selected = lock, onClick = { lock = !lock; if (lock && !home) rotation = lockRotation else if (!lock && home) rotation = homeRotation }, enabled = !busy, label = { Text("Lock") })
+                        }
+                        if (enableRotation && home && lock) {
+                            Text("Rotate each screen independently", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                WallpaperTextButton("Home: ${homeRotation.roundToInt()}°", enabled = !busy) {
+                                    rotationTarget = "Home"; rotation = homeRotation; destinationStep = false; controlsVisible = true; activePanel = null
+                                }
+                                WallpaperTextButton("Lock: ${lockRotation.roundToInt()}°", enabled = !busy) {
+                                    rotationTarget = "Lock"; rotation = lockRotation; destinationStep = false; controlsVisible = true; activePanel = null
+                                }
                             }
+                            Text("Choose a screen, then twist the image to rotate it.", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                        }
+                        if (!home && !lock) Text("Select at least one screen.", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        Button(enabled = info != null && (home || lock) && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                    val image = info ?: return@Button
+                    val targets = wallpaperRotationTargets(home, lock, homeRotation, lockRotation)
+                    val selectedZoom = zoom; val selectedX = positionX; val selectedY = positionY
+                    busy = true; error = null
+                    scope.launch {
+                        val results = withContext(Dispatchers.IO) {
+                            targets.map { target ->
+                                runCatching {
+                                    val frame = wallpaperFraming(image.width, image.height, screenWidth, screenHeight, target.rotation, selectedZoom, selectedX, selectedY)
+                                    val crop = framingRegion(frame, image.width, image.height, screenWidth, screenHeight, target.rotation)
+                                    val rawCrop = orientedCropToRaw(crop, image.rawWidth, image.rawHeight, image.orientation)
+                                    var sample = 1
+                                    while (frame.scale * (sample * 2) <= 1f && sample < 128) sample *= 2
+                                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                                    val decoded = (context.contentResolver.openInputStream(uri) ?: error("Image unavailable")).use { input ->
+                                        val decoder = BitmapRegionDecoder.newInstance(input, false) ?: error("Unsupported image")
+                                        try { decoder.decodeRegion(rawCrop, options) ?: error("Could not decode image") } finally { decoder.recycle() }
+                                    }
+                                    var oriented: Bitmap? = null
+                                    var framed: Bitmap? = null
+                                    try {
+                                        oriented = orientBitmap(decoded, image.orientation)
+                                        framed = renderFramedRegion(oriented, crop, frame, screenWidth, screenHeight, target.rotation)
+                                        check(manager.setBitmap(framed, null, false, target.flags) > 0)
+                                    } finally { framed?.recycle(); if (oriented != null && oriented !== decoded) oriented.recycle(); decoded.recycle() }
+                                }.isSuccess
+                            }
+                        }
+                        busy = false
+                        if (results.all { it }) { onApplied(); onClose() }
+                        else if (results.any { it }) {
+                            val applied = if (targets[results.indexOfFirst { it }].flags == WallpaperManager.FLAG_SYSTEM) "Home" else "Lock"
+                            error = "$applied wallpaper was set, but the other screen failed. Please try again."
+                        } else error = "Could not set wallpaper. Please try again."
+                    }
+                }) { Text(if (busy) "Applying…" else "Set wallpaper") }
+                        Text("Your launcher may adjust how the wallpaper is displayed.", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                    }
+                }
+            } else if (controlsVisible) {
+                Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (activePanel == "zoom") WallpaperControlSurface(dockSettings, backdrop, Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Zoom", style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
+                                Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..4f, enabled = !busy && info != null,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = "Wallpaper zoom" })
+                                Text("${(zoom * 100).roundToInt()}%", style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
+                            }
+                            if (enableRotation) Text("Rotation: ${rotation.roundToInt()}° · two-finger twist", style = wallpaperLabelStyle(MaterialTheme.typography.bodySmall))
+                        }
+                    }
+                    if (activePanel == "guide") WallpaperControlSurface(dockSettings, backdrop, Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Composition guide", modifier = Modifier.weight(1f), style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
+                            WallpaperTextButton("${guide.label} ▾", onClick = { guideMenuOpen = true }, enabled = !busy)
+                        }
+                    }
+                    error?.let { message -> WallpaperControlSurface(dockSettings, backdrop, Modifier.fillMaxWidth()) {
+                        Text(message, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    } }
+                    WallpaperControlSurface(dockSettings, backdrop, Modifier.fillMaxWidth().testTag("wallpaper-controls")) {
+                        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            WallpaperTextButton("Guide", enabled = !busy) { activePanel = if (activePanel == "guide") null else "guide" }
+                            WallpaperTextButton("Zoom", enabled = !busy) { activePanel = if (activePanel == "zoom") null else "zoom" }
+                            WallpaperTextButton("Full preview", enabled = !busy) { controlsVisible = false; activePanel = null }
+                            Button(onClick = { destinationStep = true; rotationTarget = null; activePanel = null }, enabled = !busy && info != null,
+                                contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Next") }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Zoom", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..4f, enabled = !busy && info != null, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
-                    Text("${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-                }
-                if (enableRotation) Text("Rotation: ${rotation.roundToInt()}° · two-finger twist", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = home, onClick = { home = !home }, enabled = !busy, label = { Text("Home") })
-                    FilterChip(selected = lock, onClick = { lock = !lock }, enabled = !busy, label = { Text("Lock") })
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Button(enabled = info != null && (home || lock) && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                    val image = info ?: return@Button
-                    val frame = wallpaperFraming(image.width, image.height, screenWidth, screenHeight, rotation, zoom, positionX, positionY)
-                    val crop = framingRegion(frame, image.width, image.height, screenWidth, screenHeight, rotation)
-                    val rawCrop = orientedCropToRaw(crop, image.rawWidth, image.rawHeight, image.orientation)
-                    val flags = (if (home) WallpaperManager.FLAG_SYSTEM else 0) or (if (lock) WallpaperManager.FLAG_LOCK else 0)
-                    busy = true; error = null
-                    scope.launch {
-                        val success = withContext(Dispatchers.IO) { runCatching {
-                            var sample = 1
-                            while (frame.scale * (sample * 2) <= 1f && sample < 128) sample *= 2
-                            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                            val decoded = (context.contentResolver.openInputStream(uri) ?: error("Image unavailable")).use { input ->
-                                val decoder = BitmapRegionDecoder.newInstance(input, false) ?: error("Unsupported image")
-                                try { decoder.decodeRegion(rawCrop, options) ?: error("Could not decode image") } finally { decoder.recycle() }
-                            }
-                            var oriented: Bitmap? = null
-                            var framed: Bitmap? = null
-                            try {
-                                oriented = orientBitmap(decoded, image.orientation)
-                                framed = renderFramedRegion(oriented, crop, frame, screenWidth, screenHeight, rotation)
-                                check(manager.setBitmap(framed, null, false, flags) > 0)
-                            } finally { framed?.recycle(); if (oriented != null && oriented !== decoded) oriented.recycle(); decoded.recycle() }
-                        }.isSuccess }
-                        busy = false
-                        if (success) { onApplied(); onClose() } else error = "Could not set wallpaper. Please try again."
-                    }
-                }) { Text(if (busy) "Applying…" else "Set wallpaper") }
-                Text("Your launcher may adjust how the wallpaper is displayed.", style = MaterialTheme.typography.bodySmall)
             }
         }
+        if (guideMenuOpen) {
+            AlertDialog(
+                onDismissRequest = { guideMenuOpen = false },
+                title = { Text("Composition guide") },
+                text = {
+                    Column {
+                        Text("Choose a guide for positioning.", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
+                        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                            CompositionGuide.entries.forEach { option ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                        .background(if (guide == option) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                        .clickable { guide = option; guideMenuOpen = false }
+                                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                                        color = if (guide == option) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                                    RadioButton(selected = guide == option, onClick = null)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { guideMenuOpen = false }) { Text("Done") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun WallpaperControlSurface(settings: AppSettings, backdrop: DockBackdrop?, modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = remember(scheme, backdrop != null, settings.dockGlassStyle, settings.dockTint) {
+        dockGlassStyle(scheme, hasBackdrop = backdrop != null, solid = settings.dockGlassStyle == "Solid", tint = settings.dockTint)
+    }
+    Surface(modifier = modifier, shape = RoundedCornerShape(24.dp), color = Color.Transparent,
+        contentColor = glass.foreground, border = androidx.compose.foundation.BorderStroke(1.dp, glass.border)) {
+        Box {
+            if (settings.dockGlassStyle != "Solid") LiquidDockBackdrop(backdrop, scheme.background, Modifier.matchParentSize(),
+                frost = settings.dockFrost, refraction = settings.dockRefraction)
+            Box(Modifier.background(Brush.verticalGradient(glass.stops)), content = content)
+        }
+    }
+}
+
+@Composable
+private fun wallpaperLabelStyle(base: TextStyle): TextStyle {
+    val outline = if (LocalContentColor.current.luminance() > 0.5f) Color.Black else Color.White
+    return base.copy(shadow = Shadow(outline.copy(alpha = 0.85f), blurRadius = 4f))
+}
+
+@Composable
+private fun WallpaperTextButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier, enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        contentPadding = PaddingValues(horizontal = 4.dp)) {
+        Text(label, maxLines = 1, style = wallpaperLabelStyle(MaterialTheme.typography.labelLarge))
     }
 }

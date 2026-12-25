@@ -18,7 +18,7 @@ internal data class DockGlassStyle(
 )
 
 /** Theme-tinted translucent glass; opacity increases when arbitrary imagery would reduce contrast. */
-internal fun dockGlassStyle(scheme: ColorScheme, hasBackdrop: Boolean = false, frosted: Boolean = false, solid: Boolean = false): DockGlassStyle {
+internal fun dockGlassStyle(scheme: ColorScheme, hasBackdrop: Boolean = false, frosted: Boolean = false, solid: Boolean = false, tint: Int? = null): DockGlassStyle {
     if (solid) {
         val surface = scheme.surfaceContainerHigh.copy(alpha = 1f)
         val foreground = if (colorContrast(scheme.onSurface, surface) >= 4.5f) scheme.onSurface
@@ -28,18 +28,21 @@ internal fun dockGlassStyle(scheme: ColorScheme, hasBackdrop: Boolean = false, f
     }
     val base = lerp(scheme.surfaceContainerHigh, scheme.primary, 0.035f)
     val opaqueStops = listOf(lerp(base, Color.White, 0.06f), base, lerp(base, Color.Black, 0.04f))
-    if (hasBackdrop && !frosted) {
-        val dark = base.luminance() < 0.179f
-        val foreground = if (dark) Color.White else Color(0xFF30323A)
-        val outline = if (dark) Color.Black else null
-        val selected = themedDockSelection(scheme, emptyList()) ?: navigationSelectionColors(scheme)
-        return DockGlassStyle(
-            listOf(opaqueStops[0].copy(alpha = 0.20f), base.copy(alpha = 0.14f), opaqueStops[2].copy(alpha = 0.20f)),
-            foreground, scheme.onSurface.copy(alpha = 0.30f), selected.first, selected.second, outline
-        )
+    if (tint != null) {
+        // The middle of the control preserves the previous theme-specific default.
+        val value = tint.coerceIn(0, 100)
+        val defaultAlpha = dockGlassStyle(scheme, hasBackdrop, frosted, solid = false, tint = null).stops.first().alpha
+        val alpha = if (value <= 60) defaultAlpha * value / 60f else defaultAlpha + (1f - defaultAlpha) * (value - 60) / 40f
+        val stops = opaqueStops.map { it.copy(alpha = alpha) }
+        val candidates = listOf(scheme.onSurface, Color.Black, Color.White).distinct()
+        val readable = candidates.firstOrNull { minimumDockContrast(it, stops) >= 4.5f }
+        val foreground = readable ?: if (base.luminance() < 0.179f) Color.White else Color.Black
+        val outline = if (readable != null) null else if (foreground == Color.White) Color.Black else Color.White
+        val selected = themedDockSelection(scheme, stops) ?: themedDockSelection(scheme, emptyList()) ?: navigationSelectionColors(scheme)
+        return DockGlassStyle(stops, foreground, scheme.onSurface.copy(alpha = 0.24f), selected.first, selected.second, outline)
     }
     val candidates = listOf(scheme.onSurface, Color.Black, Color.White).distinct()
-    val opacitySteps = if (hasBackdrop) listOf(0.72f, 0.78f, 0.82f, 0.86f, 0.90f, 0.94f, 0.97f, 1f)
+    val opacitySteps = if (hasBackdrop) listOf(0.60f, 0.64f, 0.68f, 0.72f, 0.78f, 0.82f, 0.86f, 0.90f, 0.94f, 0.97f, 1f)
         else listOf(0.90f, 0.94f, 0.97f, 1f)
     for (alpha in opacitySteps) {
         val stops = opaqueStops.map { it.copy(alpha = alpha) }

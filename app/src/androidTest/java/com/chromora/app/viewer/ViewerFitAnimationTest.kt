@@ -41,4 +41,24 @@ class ViewerFitAnimationTest {
         rule.runOnIdle { assertEquals(pinchResult, transform); assertFalse(completed) }
         rule.mainClock.autoAdvance = true
     }
-}
+    @Test fun localFallbackAnimatesFitHeightAndReturnsToFitScreen() {
+        rule.mainClock.autoAdvance = false
+        var scope: CoroutineScope? = null
+        var transform = ViewerTransform(1f, 0f, 0f)
+        val fitScale = heightFitRatio(300, 600, 2000, 1000)
+        rule.setContent { val currentScope = rememberCoroutineScope(); SideEffect { scope = currentScope } }
+        rule.runOnIdle { scope!!.launch { animateViewerFit(transform, ViewerTransform(fitScale, 450f, 0f)) { transform = it } } }
+        rule.mainClock.advanceTimeBy(120)
+        rule.runOnIdle { assertTrue(transform.scale > 1f && transform.scale < fitScale); assertTrue(transform.panX > 0f && transform.panX < 450f) }
+        rule.mainClock.advanceTimeBy(400)
+        rule.runOnIdle {
+            assertEquals(fitScale, transform.scale, 0.001f)
+            assertEquals(450f, transform.panX, 0.001f)
+            scope!!.launch { animateViewerFit(transform, ViewerTransform(1f, 0f, 0f)) { transform = it } }
+        }
+        rule.mainClock.advanceTimeBy(120)
+        rule.runOnIdle { assertTrue(transform.scale > 1f && transform.scale < fitScale) }
+        rule.mainClock.advanceTimeBy(400)
+        rule.runOnIdle { assertEquals(1f, transform.scale, 0.001f); assertEquals(0f, transform.panX, 0.001f) }
+        rule.mainClock.autoAdvance = true
+    }}

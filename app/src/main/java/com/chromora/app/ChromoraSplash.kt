@@ -45,7 +45,7 @@ internal fun ChromoraSplash(animate: Boolean, selectedIcon: Int) {
     val background = chromoraIconBackground(selectedIcon)
     Box(Modifier.fillMaxSize().background(background).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
         val iconTexture = when (selectedIcon) {
-            2 -> R.drawable.ic_chromora_cyberpunk_circuit
+            2 -> R.drawable.ic_chromora_cyberpunk_launcher_background
             3 -> R.drawable.ic_chromora_aurora_sky
             7 -> R.drawable.ic_chromora_retro_paper
             else -> null
@@ -68,8 +68,9 @@ internal fun ChromoraSplash(animate: Boolean, selectedIcon: Int) {
 }
 
 @Composable
-internal fun ChromoraBrandMark(icon: Int, modifier: Modifier = Modifier) {
-    Image(painterResource(chromoraIconMark(icon)), contentDescription = null, modifier = modifier)
+internal fun ChromoraBrandMark(icon: Int, modifier: Modifier = Modifier, standalone: Boolean = false) {
+    val resource = if (standalone && icon == 8) R.drawable.chromora_cosmic_mark else if (standalone && icon == 11) R.drawable.chromora_stained_glass_mark else chromoraIconMark(icon)
+    Image(painterResource(resource), contentDescription = null, modifier = modifier)
 }
 
 internal fun chromoraIconMark(icon: Int): Int = when (icon) {
@@ -77,7 +78,8 @@ internal fun chromoraIconMark(icon: Int): Int = when (icon) {
     2 -> R.drawable.chromora_mark_cyberpunk_v2
     3 -> R.drawable.chromora_mark_aurora_v2
     7 -> R.drawable.chromora_mark_retro_v2
-    8 -> R.drawable.chromora_mark_holo_v2
+    8 -> R.drawable.chromora_cosmic
+    11 -> R.drawable.chromora_stained_glass
     10 -> R.drawable.chromora_mark_pastel_v2
     else -> R.drawable.chromora_mark_spectrum_v2
 }
@@ -87,25 +89,26 @@ internal fun chromoraIconBackground(icon: Int): Color = when (icon) {
     2 -> Color(0xFF080913)
     3 -> Color(0xFF071D3A)
     7 -> Color(0xFFF2E2BF)
-    8 -> Color(0xFFC5A7F4)
+    8 -> Color(0xFF10071F)
+    11 -> Color(0xFF0B1420)
     10 -> Color(0xFFFFF0E5)
     else -> Color(0xFFFFF4DF)
 }
 
 internal fun chromoraIconForeground(icon: Int): Color = when (icon) {
-    1, 2, 3 -> Color(0xFFF5F4FF)
+    1, 2, 3, 8, 11 -> Color(0xFFF5F4FF)
     7 -> Color(0xFF392D1C)
-    8 -> Color(0xFF261B38)
     else -> Color(0xFF211C18)
 }
 
 @Composable
 internal fun ChromoraLoadingBar(animate: Boolean, modifier: Modifier = Modifier, iconTheme: Int = 1) {
     val baseColors = when (iconTheme) {
-        2 -> listOf(Color(0xFF00E5FF), Color(0xFF11D6A4), Color(0xFFD5FF00), Color(0xFFFFB000), Color(0xFFFF27A8))
+        2 -> listOf(Color(0xFF00F4EC), Color(0xFFAB42FF), Color(0xFFFFE822), Color(0xFFFF714D), Color(0xFFFF3BAF))
         3 -> listOf(Color(0xFF16D8D1), Color(0xFF4FE29C), Color(0xFFB4DF69), Color(0xFF8876EE), Color(0xFFD063F0))
         7 -> listOf(Color(0xFF2787BB), Color(0xFF3F9860), Color(0xFFD6B842), Color(0xFFDF8834), Color(0xFFBA3E31))
-        8 -> listOf(Color(0xFF57E9FF), Color(0xFF6CF2CC), Color(0xFFF5EE73), Color(0xFFF69BDB), Color(0xFF9F83FF))
+        8 -> listOf(Color(0xFF72E7FF), Color(0xFF5487FF), Color(0xFFAD73FF), Color(0xFFFF71DB), Color(0xFFE6BCFF))
+        11 -> listOf(Color(0xFF36D5F5), Color(0xFF13BEA4), Color(0xFFA9D832), Color(0xFFFFC43D), Color(0xFFF1532C))
         10 -> listOf(Color(0xFF8EC8F5), Color(0xFF95DEBF), Color(0xFFF2D79A), Color(0xFFEDB8AE), Color(0xFFCEAEEF))
         else -> listOf(Color(0xFF0489D1), Color(0xFF36AD50), Color(0xFFF8C400), Color(0xFFF28A00), Color(0xFFE64128))
     }
@@ -137,17 +140,33 @@ private fun DrawScope.drawThemedLoading(theme: Int, phase: Float, colors: List<C
     val t = phase * 2f * PI.toFloat()
     fun wave(offset: Float) = (sin(t + offset) + 1f) / 2f
     when (theme) {
-        2 -> { // Neon circuit: stepped pulses move along separate rails.
-            val left = w * 0.12f
-            val right = w * 0.88f
-            for (row in 0..2) {
-                val y = h * (0.25f + row * 0.25f)
-                val color = colors[if (row == 1) 4 else 0]
-                drawLine(color.copy(alpha = 0.25f), Offset(left, y), Offset(right, y), h * 0.045f)
-                val x = left + (right - left) * ((phase + row / 3f) % 1f)
-                drawRect(color, Offset(x - h * 0.12f, y - h * 0.065f), Size(h * 0.24f, h * 0.13f))
-                drawRect(color.copy(alpha = 0.6f), Offset(if (row == 1) left - h * 0.12f else right, y - h * 0.09f), Size(h * 0.18f, h * 0.18f))
+        2 -> { // C7: neon frame, circuitry and a scanning signal.
+            val cx = w / 2f
+            val cy = h / 2f
+            val frame = Path().apply {
+                moveTo(cx - h * 0.30f, cy - h * 0.43f)
+                lineTo(cx + h * 0.25f, cy - h * 0.43f)
+                lineTo(cx + h * 0.43f, cy - h * 0.25f)
+                lineTo(cx + h * 0.43f, cy + h * 0.25f)
+                lineTo(cx + h * 0.25f, cy + h * 0.43f)
+                lineTo(cx - h * 0.25f, cy + h * 0.43f)
+                lineTo(cx - h * 0.43f, cy + h * 0.25f)
+                lineTo(cx - h * 0.43f, cy - h * 0.25f)
+                close()
             }
+            drawPath(frame, colors[4], style = Stroke(width = h * 0.07f))
+            val scan = wave(0f)
+            drawLine(colors[0].copy(alpha = 0.32f), Offset(w * 0.10f, cy), Offset(cx - h * 0.43f, cy), h * 0.055f)
+            drawLine(colors[0].copy(alpha = 0.32f), Offset(cx + h * 0.43f, cy), Offset(w * 0.90f, cy), h * 0.055f)
+            val leftPulse = w * 0.10f + (cx - h * 0.43f - w * 0.10f) * scan
+            val rightPulse = w * 0.90f - (w * 0.90f - cx - h * 0.43f) * scan
+            drawCircle(colors[0], h * 0.085f, Offset(leftPulse, cy))
+            drawCircle(colors[0], h * 0.085f, Offset(rightPulse, cy))
+            drawLine(colors[2], Offset(cx - h * 0.16f, cy - h * 0.48f), Offset(cx + h * 0.16f, cy - h * 0.48f), h * 0.09f)
+            drawLine(colors[2], Offset(cx - h * 0.16f, cy + h * 0.48f), Offset(cx + h * 0.16f, cy + h * 0.48f), h * 0.09f)
+            val scanY = cy - h * 0.23f + scan * h * 0.46f
+            drawLine(colors[4].copy(alpha = 0.3f), Offset(cx - h * 0.23f, scanY), Offset(cx + h * 0.23f, scanY), h * 0.16f)
+            drawLine(colors[0], Offset(cx - h * 0.23f, scanY), Offset(cx + h * 0.23f, scanY), h * 0.045f)
         }
         3 -> { // Aurora: three flowing ribbons.
             colors.take(3).forEachIndexed { index, color ->
@@ -175,17 +194,25 @@ private fun DrawScope.drawThemedLoading(theme: Int, phase: Float, colors: List<C
                 drawCircle(ink, h * 0.07f, center)
             }
         }
-        8 -> { // Holo: faceted diamonds orbit around a central prism.
+        8 -> { // Cosmic: stars orbit a softly pulsing nebula.
             val center = Offset(w / 2f, h / 2f)
-            drawOval(colors[4].copy(alpha = 0.45f), Offset(w * 0.34f, h * 0.24f), Size(w * 0.32f, h * 0.52f), style = Stroke(width = h * 0.045f))
-            fun diamond(point: Offset, radius: Float, color: Color) {
-                val path = Path().apply { moveTo(point.x, point.y - radius); lineTo(point.x + radius * 0.7f, point.y); lineTo(point.x, point.y + radius); lineTo(point.x - radius * 0.7f, point.y); close() }
-                drawPath(path, color)
-            }
-            diamond(center, h * 0.3f, colors[4])
+            drawOval(colors[4].copy(alpha = 0.38f), Offset(w * 0.34f, h * 0.22f), Size(w * 0.32f, h * 0.56f), style = Stroke(width = h * 0.045f))
+            drawCircle(colors[2].copy(alpha = 0.18f + wave(0f) * 0.12f), h * 0.30f, center)
+            drawCircle(colors[3].copy(alpha = 0.65f + wave(1f) * 0.25f), h * 0.13f, center)
             for (index in 0..1) {
                 val angle = t + index * PI.toFloat()
-                diamond(center + Offset(cos(angle) * w * 0.16f, sin(angle) * h * 0.26f), h * 0.13f, colors[index])
+                val point = center + Offset(cos(angle) * w * 0.16f, sin(angle) * h * 0.28f)
+                drawCircle(colors[index], h * 0.075f, point)
+                drawCircle(Color.White.copy(alpha = 0.8f), h * 0.028f, point)
+            }
+        }
+        11 -> { // Stained glass: light moves through five colored panes.
+            colors.forEachIndexed { index, color ->
+                val x = w * (0.3f + index * 0.1f)
+                val brightness = 0.45f + wave(-index * 0.75f) * 0.55f
+                val pane = Path().apply { moveTo(x, h * 0.14f); lineTo(x + h * 0.16f, h * 0.5f); lineTo(x, h * 0.86f); lineTo(x - h * 0.16f, h * 0.5f); close() }
+                drawPath(pane, color.copy(alpha = brightness))
+                drawPath(pane, Color(0xFFFFDB86), style = Stroke(width = h * 0.035f))
             }
         }
         10 -> { // Pastel: soft bubbles rise and fall in sequence.

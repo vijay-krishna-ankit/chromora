@@ -6,7 +6,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.dp
+import com.chromora.app.account.AccountState
+import com.chromora.app.account.AccountStatusCard
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,4 +42,56 @@ class SettingsCategoryOverviewTest {
         rule.onNodeWithText("Dark · Ocean").assertExists()
         rule.onNodeWithText("3 columns · Fit").assertExists()
     }
-}
+    @Test fun accountStatusShowsConnectionAndAttentionStates() {
+        var state by mutableStateOf(AccountState())
+        rule.setContent { MaterialTheme { AccountStatusCard(state, "today") } }
+        rule.onNodeWithText("Not connected").assertIsDisplayed()
+        rule.runOnIdle { state = AccountState(connected = true) }
+        rule.onNodeWithText("Connected").assertIsDisplayed()
+        rule.onNodeWithText("Verified today").assertIsDisplayed()
+        rule.runOnIdle { state = AccountState(stored = true, verificationError = true) }
+        rule.onNodeWithText("Key needs attention").assertIsDisplayed()
+    }
+    @Test fun aboutVersionStillAcceptsUnlockTaps() {
+        var taps = 0
+        rule.setContent { MaterialTheme { AboutIdentity(0, false) { taps++ } } }
+        rule.onNodeWithContentDescription("Version ${com.chromora.app.BuildConfig.VERSION_NAME}, build ${com.chromora.app.BuildConfig.VERSION_CODE}").performClick()
+        rule.runOnIdle { assertEquals(1, taps) }
+    }
+    @Test fun experimentalRotationToggleKeepsItsBehavior() {
+        var enabled by mutableStateOf(false)
+        rule.setContent { MaterialTheme { ExperimentalRotationSettings(enabled) { enabled = it } } }
+        rule.onNodeWithText("Rotate while positioning").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Free rotate wallpaper preview").assertIsOff().performClick().assertIsOn()
+        rule.runOnIdle { assertEquals(true, enabled) }
+    }    @Test fun thumbnailPreviewTracksPrivacySettings() {
+        var settings by mutableStateOf(AppSettings())
+        rule.setContent { MaterialTheme { ThumbnailPrivacyPreview(settings) } }
+        rule.onNodeWithContentDescription("Unknown preview: blurred, badge shown").assertExists()
+        rule.onNodeWithContentDescription("Sketchy preview: blurred, badge shown").assertExists()
+        rule.runOnIdle { settings = settings.copy(blurUnknown = false, blurSketchy = false, showPurityBadges = false) }
+        rule.onNodeWithContentDescription("Unknown preview: visible, badge hidden").assertExists()
+        rule.onNodeWithContentDescription("Sketchy preview: visible, badge hidden").assertExists()
+        rule.onNodeWithContentDescription("NSFW preview: blurred, badge hidden").assertExists()
+    }
+    @Test fun cacheSummaryUsesActualUsageAndHandlesLoading() {
+        var usage by mutableStateOf<Pair<Long, Long>?>(null)
+        rule.setContent { MaterialTheme { CacheUsageSummary(usage) } }
+        rule.onNodeWithText("Checking cache usage…").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Image cache usage").assertDoesNotExist()
+        rule.runOnIdle { usage = (128L * 1024 * 1024) to (256L * 1024 * 1024) }
+        rule.onNodeWithContentDescription("Image cache usage").assertExists()
+        rule.onNodeWithText("MB of 256 MB used", substring = true).assertIsDisplayed()
+    }    @Test fun dockAppearancePreviewReflectsTheLiveTint() {
+        var tint by mutableIntStateOf(0)
+        rule.setContent { MaterialTheme { DockAppearancePreview(AppSettings(), tint, 30, 50) } }
+        fun previewPixels(label: String): List<Int> {
+            val image = rule.onNodeWithContentDescription(label).captureToImage().toPixelMap()
+            return (0 until image.height step 3).flatMap { y -> (0 until image.width step 3).map { x -> image[x, y].hashCode() } }
+        }
+        val clear = previewPixels("Dock preview: Glass, tint 0, frost 30, refraction 50")
+        rule.runOnIdle { tint = 100 }
+        val opaque = previewPixels("Dock preview: Glass, tint 100, frost 30, refraction 50")
+        org.junit.Assert.assertNotEquals("Changing tint should change the rendered preview", clear, opaque)
+    }}

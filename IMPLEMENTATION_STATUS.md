@@ -2,9 +2,16 @@
 
 - The Gradle wrapper specifies the published Gradle 9.6.0 distribution SHA-256; F-Droid inclusion review remains pending.
 - README links to the latest GitHub release and an Obtainium import for the Chromora repository.
+- The website includes GitHub and Obtainium download badges; its Pages workflow publishes changes from `main`.
+- The website's Settings overview and Appearance images were recaptured from the current Android emulator build.
 
 Specification: Chromora Complete Requirements, v1.0. The project follows the M0-M6 sequence and is an early development build.
 
+- The shared Home and search-results header uses an illustrated wordmark for each available launcher-icon style and adapts to dark backgrounds. Physical-device visual verification remains pending.
+- Account settings use a status-first layout for disconnected, connected and attention states; existing key verification and privacy behavior remain in place. Physical-device visual verification remains pending.
+- Settings switches use the shared theme-aware split-capsule design, with press feedback confined to the capsule, accessible switch semantics and motion settings respected. Physical-device visual verification remains pending.
+- Wallpaper composition guides use a themed selection dialog, and the full preview has an explicit return to editing. Physical-device visual verification remains pending.
+- Wallpaper positioning supports separate Home and Lock rotation with experimental free rotation enabled; both retain shared zoom and positioning. Physical-device verification remains pending.
 - About uses an original orange dancing cat illustration, with motion disabled when the app's motion setting is off; device visual verification remains pending.
 
 - The viewer info bubble spaces the resolution from Sketchy and NSFW labels; device visual verification remains pending.
@@ -23,19 +30,19 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Emulator dock and backdrop checks cover radial actions, glass rendering, unknown-content concealment, reduced motion, RTL placement and rapid selection retargeting. Physical-device visual, gesture, accessibility and performance checks are still pending.
 
-- Focused emulator checks exercise zero and adjustable frost, verify unavailable radial actions cannot be activated, and confirm adaptive navigation icons change between contrasting content and page backgrounds in Light, Dark and AMOLED modes. Library status badges use icons and omit the active filter's status. Alternate adaptive launcher marks are aligned with the default, and their loading animations respect motion settings. Physical-device verification remains pending.
+- Focused emulator checks exercise zero and adjustable frost, verify unavailable radial actions cannot be activated, and previously exercised background-adaptive icon colors in Light, Dark and AMOLED modes; icons now use steady theme colors to prevent flashing. Library status badges use icons and omit the active filter's status. Alternate adaptive launcher marks are aligned with the default, and their loading animations respect motion settings. Physical-device verification remains pending.
 
 - The Library options orb opens its radial menu on tap for All, Liked, Downloaded and refresh. A colored label shows the current view beneath the title; the duplicate filter chips and header refresh are removed. The added Library collection interface was removed; existing stored local collection data is retained.
 
 - Home uses the search-icon context orb as its search and filters entry point; the duplicate header button has been removed. Search results retain their active-query controls.
 
-- The Wallhaven viewer's options orb opens local-favorite, download, set and share actions on tap; a long press downloads when available. Unavailable actions are disabled. The local-file viewer can set a permitted image or review its rating. Download/apply use the existing content-policy gates; device visual checks remain pending.
+- The Wallhaven viewer's options orb opens local-favorite, download, set and share actions on tap; a long press downloads when available. Unavailable actions are disabled. The shared viewer can set a permitted local image or review its rating. Download/apply use the existing content-policy gates; device visual checks remain pending.
 
 - The Wallhaven viewer has an expandable top-left resolution and info control with format, available file size, source, counts and tags. Tapping the control, tapping outside or pressing Back collapses it. It uses the selected dock style with a contrast scrim; device visual and performance checks remain pending.
 
-- The local-file viewer uses the same info control and options menu, with protected Set and Share actions. Download is marked as already complete; local files without a Wallhaven ID cannot be liked. Device sharing and visual checks remain pending.
+- The shared viewer uses the same info control and options menu for local files, with protected Set and Share actions. Download is marked as already complete; local files without a Wallhaven ID cannot be liked. Device sharing and visual checks remain pending.
 
-- The viewer uses a shield for the content-rating control and retains the warning icon for unknown ratings; device visual checks remain pending.
+- The viewer uses a shield for the content-rating control and pulses it for unknown ratings; device visual checks remain pending.
 
 - The info card uses a translucent tint, and a small chevron indicates when additional tags remain off-screen without changing the card size. Device visual and contrast checks remain pending.
 
@@ -49,7 +56,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Selecting a recent search fills the field and leaves Search & filters open until the user submits it.
 
-- Settings pages use consistent page-title, setting-label and supporting-text styles. Carousel labels are grouped with their controls and selected values have a wider center area; visual and large-text device checks remain pending.
+- Settings pages use consistent page-title, setting-label and supporting-text styles. Selection controls group labels with preview cards, segments or selection sheets; visual and large-text device checks remain pending.
 
 - Feed layout groups grid, motion and navigation choices into cards, with direct selections and an illustrative grid preview that responds to the layout settings. Device visual and large-text checks remain pending.
 
@@ -69,7 +76,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Glass uses a lighter tint with stronger edge refraction. Icons have no halo or white outline; the light-mode fallback color is dark grey. Visibility over varying images still needs device review.
 
-- On Android 13+ with the glass backdrop enabled, inactive dock and radial icons choose a light or dark color from the nearby protected Compose layer. Other devices use the theme color. The selected icon retains its highlight color; device visual and performance checks remain pending.
+- Dock and radial icons use stable theme colors against contrast-adjusted glass. The selected icon retains its highlight color; device visual and performance checks remain pending.
 
 - The active glass-dock blob uses the theme accent, a subtle idle deformation and an organically deforming, damped stretch-and-settle transition; reduced motion disables both animations. Device visual and performance checks remain pending.
 
@@ -163,7 +170,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 - Standardized the Material small control shape to pill form across buttons, chips and text fields; rounded rating badges to match while preserving panel and wallpaper tile shapes.
 - Material 3 control audit confirmed pill shapes for buttons, chips and all text fields; navigation selection uses a spring-based expressive transition. Search now uses an inline placeholder inside its pill field.
 - M3 viewer, downloads and wallpaper application: detail viewer, metadata, pinch and pan, double-tap fit-height, MediaStore download, share and screen-ratio positioning preview with zoom and independent Home/Lock selection are implemented. The viewer shows a spectrum loading bar until the original is ready, with an error and retry when it cannot be loaded. WorkManager schedules downloads with retry and cancellation, and Downloads lists app-owned saved images and work. Offline fallback can show cached metadata, but requires a connection to obtain the original URL. Large-image memory behavior, actual wallpaper application, background transfer and notification device checks, and hands-on multitouch verification remain pending. M3 is not complete.
-- M4 authentication and sensitive-content controls: optional API-key verification, encrypted storage, recheck and removal are implemented. SFW is the default; NSFW requires a verified key. Sketchy and NSFW thumbnails use app-wide blur settings; unknown-rated thumbnails are blurred by default and have a **Blur unknown thumbnails** control. Unknown-rated images are hidden in the viewer and unknown downloads remain blocked. Purity badges and colored outlines are shared across Home, search results and Library and follow the global badge setting. Secure-window protection is applied. Image cache is cleared on key removal and attempted on rejection. Explicitly selected Sketchy and authenticated NSFW downloads are supported, with the key checked again before NSFW publication; real-account/device verification and full privacy, recents and accessibility checks remain pending. M4 is not complete.
+- M4 authentication and sensitive-content controls: optional API-key verification, encrypted storage, recheck and removal are implemented. SFW is the default; NSFW requires a verified key. Sketchy and NSFW thumbnails use app-wide blur settings; unknown-rated thumbnails are blurred by default and have a **Blur unknown thumbnails** control. Unknown-rated remote images are hidden in the viewer; opening a local image reveals it and unknown downloads remain blocked. Purity badges and colored outlines are shared across Home, search results and Library and follow the global badge setting. Secure-window protection is applied. Image cache is cleared on key removal and attempted on rejection. Explicitly selected Sketchy and authenticated NSFW downloads are supported, with the key checked again before NSFW publication; real-account/device verification and full privacy, recents and accessibility checks remain pending. M4 is not complete.
 - Library no longer offers an in-app delete control; downloaded images remain manageable through the user's file manager. Its tiles use actual image dimensions for local-only downloads and slightly wider columns than Home.
 - The wallpaper viewer ignores list purity filters after a wallpaper is opened; swipe neighbors stay navigable even when their ratings are excluded from Home/search results. From Library, the swipe sequence follows the active Library filter. Existing local downloads are opened from their saved URI and do not show a redundant Download action.
 - The unlocked icon picker displays names without internal numeric IDs. Spectrum uses a distinct indigo background; Cyberpunk uses neon circuitry and Aurora uses borealis sky artwork behind the C in the adaptive launcher icon, picker and in-app splash. Retro uses aged instant-photo paper texture; Android system splashes use matching solid background colors.
@@ -199,7 +206,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 - On one connected foldable emulator, the same MainActivity instance survived a fold and unfold after the configuration change; before the change, the system logged an activity relaunch on unfold. With a wallpaper viewer open, the same wallpaper and viewer controls remained in the accessibility hierarchy in both screen sizes, and the same activity instance remained active. This is not a visual or physical-device verification; zoom, gestures, app-lock behavior and continuity across other screens still need testing.
 - A supplied recording showed Chromora's feed briefly appearing underneath the full-screen viewer dialog during fold transitions. A backdrop alone did not resolve the report. The viewer now replaces the browse screen inside the activity window, with browse state retained for Back and screenshot protection applied to the active content.
 - On the Pixel 10 Pro Fold emulator, opening a feed wallpaper on each display and switching to the other kept the same wallpaper in one Android window. No feed elements were present in the viewer's accessibility tree before or after either switch. Back restored the feed after both checks. This verifies the window structure and viewer continuity, while a frame-level visual check of the physical display handoff remains pending.
-- The activity window had screenshot protection during an unresolved wallpaper lookup and released it after Back returned to the SFW feed. The viewer details test passed. Unknown-rated viewer content is hidden by the shared presentation policy; the protected-image device test and app-lock and Recents behavior still need verification.
+- The activity window had screenshot protection during an unresolved wallpaper lookup and released it after Back returned to the SFW feed. The viewer details test passed. Unknown-rated remote viewer content is hidden by the shared presentation policy; the protected-image device test and app-lock and Recents behavior still need verification.
 - Foldable regression review compared the layout with Google's open source JetNews sample, which adapts navigation from the current window size. Chromora now measures its tab animation from the app layout, gives the search keyboard its own space, keeps the submit button reachable within the scrollable form, and exposes the active tab to accessibility services. The debug app and instrumentation APKs build after updating stale Settings and viewer test fixtures. On the Pixel 10 Pro Fold emulator, a typed Search draft remained visible and the same activity stayed in the foreground after both folding and unfolding.
 - The same selected wallpaper and foreground activity also survived both transitions when opening an SFW wallpaper from a deep link. Four focused instrumentation tests passed (tab selection, viewer controls, and Settings persistence). The existing privacy-policy unit assertion still fails (38 of 39 unit tests passed). These checks do not verify the visual launcher flash or split-screen and hinge behavior.
 - For the separately reported Android launcher flash, an emulator comparison found approximately two-second display synchronization timeouts with both Chromora and Android Settings; the unfinished windows reported were system screen decorations and, in one Settings transition, the status bar. The Chromora activity remained active and its SFW feed window did not have FLAG_SECURE in that check. These observations do not establish why the launcher is visible only with Chromora; do not treat the issue as resolved.
@@ -226,3 +233,45 @@ Documentation: The README and website include current debug-build emulator scree
 
 
 Performance note (24 November 2026): The earlier animated feed header was replaced by a permanent compact header; the feed uses list content types. Debug-build emulator smoke checks showed uneven frame times on its 60 Hz display; release-build profiling on physical 120 Hz hardware remains pending. No 120 Hz performance claim has been established.
+
+- Library files now use the shared wallpaper viewer, including local files without Wallhaven IDs. Opening an unknown-rated local file reveals it with a rating warning; its thumbnail remains subject to the unknown blur setting. Shared viewer zoom and device gesture checks remain pending.
+
+- Downloaded images use their local file and rating when Wallhaven details are unavailable, including removed originals; device verification of this failure path remains pending.
+
+- Viewer zoom uses local file dimensions, including decoded dimensions when provider metadata is missing, so fit-height does not depend on Wallhaven details. Physical-device gesture and animation checks remain pending.
+
+- Cyberpunk uses the selected C7 neon circuitry design across the launcher, icon picker and splash; launcher masks and visual appearance still need device verification.
+
+- The former Holo launcher option is now Cosmic, with the selected nebula artwork and an orbiting-star loading animation. Launcher appearance and animation need device visual verification.
+
+- Stained Glass is a separate selectable launcher icon with a colored-pane loading animation; visual device verification is pending.
+
+- Cyberpunk loading uses a C7-inspired neon frame, circuit pulses and scanning light; physical-device visual checks remain pending.
+
+- Home and About use standalone transparent Cosmic and Stained Glass marks, with spacing in the Home title; device visual verification remains pending.
+
+- The dock selection uses a solid theme-aware highlight with constrained liquid motion. Contrast, animation and appearance across wallpapers require device visual verification.
+
+- The active dock highlight follows the end curve with even insets and a subtle theme-contrasting edge; visual verification across device sizes remains pending.
+
+- The dock context end maintains a circular outer boundary around its active highlight, including during its opening transition; visual verification across devices remains pending.
+
+- The shared navigation dock no longer draws a drop shadow on Home, Library, Settings or viewer screens; visual device verification remains pending.
+
+- Dock and radial icons use steady theme colors against contrast-adjusted glass instead of changing with wallpaper brightness. Context-adjacent navigation spacing follows the main dock curve; physical-device contrast and visual checks remain pending.
+
+- Dock glass adjusts its tint to keep steady, solid icons legible without an outline; physical-device visual verification is pending.
+
+- Glass dock tint can be lighter while preserving existing contrast thresholds; visual checks against varied wallpapers remain pending.
+
+- The Glass dock has a persisted tint slider (default 60, range 0–100), live preview, theme backup support and contrast outlines where needed. Device visual checks remain pending.
+
+- Appearance mode and colors use preview cards; short option lists use segmented buttons and longer lists use selection sheets. Device visual and accessibility checks remain pending.
+
+- Account, About and Experimental settings have clearer connection status, grouped app information and a rotation illustration. Device visual, accessibility and real-account checks remain pending.
+
+- Content Privacy includes a synthetic preview driven by the shared thumbnail presentation policy. Storage leads with real cache usage and groups folder, preloading and backup actions; physical-device visual checks remain pending.
+
+- Feed Layout groups grid, image, navigation and app-wide motion choices with a synthetic preview and Fit/Fill illustrations. Appearance previews the shared dock with live Tint, Frost and Refraction; physical-device visuals and accessibility remain to be checked.
+
+- Wallpaper positioning uses a fixed full-screen-ratio preview with hideable dock-styled controls, temporary zoom and guide panels, and a separate Home/Lock destination step. Existing crop and orientation handling is retained; physical-device launcher, visual and accessibility checks remain pending.

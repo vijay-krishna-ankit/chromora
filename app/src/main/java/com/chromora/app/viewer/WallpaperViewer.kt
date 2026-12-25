@@ -139,7 +139,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     selectedTab: String = "Home", onNavigate: ((String) -> Unit)? = null,
     model: ViewerViewModel = viewModel()) {
     val modelState by model.state.collectAsStateWithLifecycle()
-    val state = modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
+    val localOnly = id.startsWith("local:") && savedItemUri != null
+    val state = if (localOnly) ViewerState(id = id, detail = items.firstOrNull { it.id == id }?.let { localViewerDetail(it) }) else modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
     val dockBackdrop = rememberDockBackdrop(settings.dockGlassStyle != "Solid")
     val haptics = rememberChromoraHaptics()
     val context = LocalContext.current
@@ -154,18 +155,25 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     // Keep the current and previous decoded images across the page handoff. Coil's
     // memory cache can evict large originals before a newly composed request runs.
     val displayedImages = remember { LruCache<ViewerImageKey, Painter>(2) }
-    LaunchedEffect(id, state.downloading) { if (!state.downloading) model.open(id, items.firstOrNull { it.id == id }) }
+    LaunchedEffect(id, state.downloading, savedItemUri) { if (!localOnly && !state.downloading) model.open(id, items.firstOrNull { it.id == id }, localAvailable = savedItemUri != null) }
     val detail = state.detail ?: model.cachedDetail(id) ?: items.firstOrNull { it.id == id }?.let {
-        WallpaperDetail(it, null, null, null, null, null, emptyList())
+        localViewerDetail(it)
     }
     val savedUri = state.savedUri ?: savedItemUri
+    var decodedLocalSize by remember(id, savedUri) { mutableStateOf(IntSize.Zero) }
+    val localItem = items.firstOrNull { it.id == id }
+    val localWidth = if (decodedLocalSize.width > 0 && decodedLocalSize.height > 0) decodedLocalSize.width else localItem?.width ?: 0
+    val localHeight = if (decodedLocalSize.width > 0 && decodedLocalSize.height > 0) decodedLocalSize.height else localItem?.height ?: 0
+    val geometryWallpaper = detail?.wallpaper?.let { if (savedUri != null) withLocalDimensions(it, localWidth, localHeight) else it }
+    val imageWidth = geometryWallpaper?.width ?: 0
+    val imageHeight = geometryWallpaper?.height ?: 0
     val localPurity = items.firstOrNull { it.id == id }?.purity
     val displayPurity = if (savedUri != null) localPurity ?: Purity.UNKNOWN else localRatingOverrides[id] ?: detail?.wallpaper?.purity ?: Purity.UNKNOWN
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.download(allowed = true, authenticated = allowNsfw)
     }
     val index = items.indexOfFirst { it.id == id }
-    LaunchedEffect(id, items, allowNsfw, settings.preloadMode) { model.watchPreloads(items, id, allowNsfw, settings.preloadMode) }
+    LaunchedEffect(id, items, allowNsfw, settings.preloadMode) { model.watchPreloads(items.filterNot { it.id.startsWith("local:") }, id, allowNsfw, settings.preloadMode) }
     var applyUri by remember(id) { mutableStateOf<android.net.Uri?>(null) }
     var preparingApply by remember(id) { mutableStateOf(false) }
     val applyScope = rememberCoroutineScope()
@@ -177,7 +185,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     var detailsExpanded by rememberSaveable(id) { mutableStateOf(false) }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
     // Explicit purity filters shape lists only. Opening a wallpaper grants an intentional viewer view.
-    val imageVisible = detail != null && displayPurity != Purity.UNKNOWN && (displayPurity != Purity.NSFW || allowNsfw)
+    val imageVisible = detail != null && (displayPurity != Purity.UNKNOWN || savedUri != null) && (displayPurity != Purity.NSFW || allowNsfw)
     var fitHeight by rememberSaveable(id) { mutableStateOf(false) }
     var zoom by remember(id) { mutableFloatStateOf(1f) }
     var panX by remember(id) { mutableFloatStateOf(0f) }
@@ -221,7 +229,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
         }
     }
     fun limitsFor(scale: Float): PanLimits = detail?.let {
-        panLimits(previewSize.width, previewSize.height, it.wallpaper.width, it.wallpaper.height, fitHeight, scale)
+        panLimits(previewSize.width, previewSize.height, imageWidth, imageHeight, fitHeight, scale)
     } ?: PanLimits(0f, 0f)
     val limits = limitsFor(zoom)
     LaunchedEffect(limits, fitHeight) {
@@ -275,7 +283,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         scaleX = scale; scaleY = scale
                     }.background(Color.Black)) {
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
-                            ProtectedImageGate(purity = neighborPurity, allowed = neighborPurity != Purity.NSFW || allowNsfw, options = privacy, viewer = true) {
+                            ProtectedImageGate(purity = neighborPurity, allowed = neighborPurity != Purity.NSFW || allowNsfw, options = privacy, viewer = true, localFile = savedItemUris[neighbor.id] != null) {
                                 if (neighborImage != null) {
                                     val imageKey = ViewerImageKey(neighbor.id, neighborImage)
                                     val displayed = displayedImages.get(imageKey) ?: model.preparedImage(neighbor.id, neighborImage)?.asPainter(context)
@@ -320,7 +328,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     val original = trustedOriginalUrl(detail.originalUrl)
                     val imageSource: Any? = savedUri ?: original
                     Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { previewSize = it }
-                        .pointerInput(id, index, state.downloading, preparingApply, items.size, previewSize, detail.wallpaper.width, detail.wallpaper.height) {
+                        .pointerInput(id, index, state.downloading, preparingApply, items.size, previewSize, imageWidth, imageHeight) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 var swipe = 0f
@@ -337,10 +345,10 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                             fitTarget = fitHeight
                                         }
                                         if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
-                                        val fitRatio = heightFitRatio(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height)
+                                        val fitRatio = heightFitRatio(previewSize.width, previewSize.height, imageWidth, imageHeight)
                                         val oldScale = zoom * if (fitHeight) fitRatio else 1f
                                         val zoomChange = if (pressed >= 2) event.calculateZoom() else 1f
-                                        val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height, false)
+                                        val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, imageWidth, imageHeight, false)
                                         val newScale = (oldScale * zoomChange).coerceIn(1f, maxScale)
                                         if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) { fitHeight = false; fitTarget = false }
                                         val updatedZoom = newScale / if (fitHeight) fitRatio else 1f
@@ -366,18 +374,18 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                 } while (event.changes.any { it.pressed })
                                 if (!multiTouch && dragOffset.floatValue != 0f) settleSwipe()
                             }
-                        }.pointerInput(id, imageVisible, detail.wallpaper.width, detail.wallpaper.height, previewSize, animateViewer) {
+                        }.pointerInput(id, imageVisible, imageWidth, imageHeight, previewSize, animateViewer) {
                             detectTapGestures(onTap = { controlsVisible = !controlsVisible }, onDoubleTap = { tap ->
                                 if (imageVisible) {
                                     val wasAnimating = fitAnimation?.isActive == true
                                     val nextFitHeight = if (wasAnimating) !fitTarget else !fitHeight
-                                    val fitRatio = heightFitRatio(previewSize.width, previewSize.height, detail.wallpaper.width, detail.wallpaper.height)
+                                    val fitRatio = heightFitRatio(previewSize.width, previewSize.height, imageWidth, imageHeight)
                                     val startScale = zoom * if (fitHeight) fitRatio else 1f
                                     val startPanX = panX
                                     val startPanY = panY
                                     val targetScale = if (nextFitHeight) fitRatio else 1f
                                     val targetLimits = panLimits(previewSize.width, previewSize.height,
-                                        detail.wallpaper.width, detail.wallpaper.height, nextFitHeight, 1f)
+                                        imageWidth, imageHeight, nextFitHeight, 1f)
                                     val scaleChange = targetScale / startScale.coerceAtLeast(0.001f)
                                     val targetPanX = if (nextFitHeight) centeredTapPan(startPanX, tap.x, previewSize.width / 2f, scaleChange, targetLimits.x) else 0f
                                     val targetPanY = if (nextFitHeight) centeredTapPan(startPanY, tap.y, previewSize.height / 2f, scaleChange, targetLimits.y) else 0f
@@ -401,7 +409,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                             })
                         }, contentAlignment = Alignment.Center) {
                         ProtectedImageGate(purity = displayPurity, allowed = displayPurity != Purity.NSFW || allowNsfw, options = privacy,
-                            viewer = true) {
+                            viewer = true, localFile = savedUri != null) {
                         val viewerScale = remember(fitHeight, zoom) {
                             object : ContentScale {
                                 override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
@@ -423,7 +431,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                             key(id, imageSource, retryOriginal) {
                                 val request = remember(context, imageSource) { ImageRequest.Builder(context).data(imageSource).size(coil3.size.Size.ORIGINAL).scale(coil3.size.Scale.FIT).build() }
                                 AsyncImage(model = request, contentDescription = "Wallpaper $id", modifier = Modifier.fillMaxSize(), contentScale = viewerScale, alignment = imageAlignment,
-                                    onLoading = { loadingOriginal = true; originalFailed = false }, onSuccess = { displayedImages.put(imageKey, it.painter); loadingOriginal = false }, onError = { loadingOriginal = false; originalFailed = displayed == null })
+                                    onLoading = { loadingOriginal = true; originalFailed = false }, onSuccess = { result ->
+                                        displayedImages.put(imageKey, result.painter); loadingOriginal = false
+                                        val size = result.painter.intrinsicSize
+                                        if (savedUri != null && size.isSpecified && size.width.isFinite() && size.height.isFinite() && size.width >= 1f && size.height >= 1f)
+                                            decodedLocalSize = IntSize(size.width.toInt(), size.height.toInt())
+                                    }, onError = { loadingOriginal = false; originalFailed = displayed == null })
                             }
                             DelayedViewerLoadingBar(loadingOriginal && displayed == null, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
                             if (originalFailed) Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -444,7 +457,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 }
                 }
                 if (detail != null && imageVisible) {
-                    val safe = MediaPolicy.mayDownload(displayPurity, true, allowNsfw) && MediaPolicy.mayDownload(detail.wallpaper.purity, true, allowNsfw)
+                    val safe = MediaPolicy.mayDownload(displayPurity, true, allowNsfw) && (savedUri != null || MediaPolicy.mayDownload(detail.wallpaper.purity, true, allowNsfw))
                     val originalAvailable = savedUri != null || trustedOriginalUrl(detail.originalUrl) != null
                     val download: () -> Unit = {
                         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -481,12 +494,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
                         enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                         BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
-                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction,
+                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction, tint = settings.dockTint,
                             orb = DockOrb("Wallpaper options", R.drawable.ic_filters, {}, listOf(
-                                DockOrbAction(if (isFavorite) "Remove from local favorites" else "Add to local favorites", if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border) { onToggleFavorite(detail.wallpaper) },
+                                DockOrbAction(if (localOnly) "Likes unavailable for this local file" else if (isFavorite) "Remove from local favorites" else "Add to local favorites", if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border, enabled = !localOnly) { onToggleFavorite(detail.wallpaper) },
                                 DockOrbAction(if (savedUri != null) "Wallpaper downloaded" else "Download wallpaper", R.drawable.ic_download, enabled = canDownload, onClick = download),
                                 DockOrbAction("Set wallpaper", R.drawable.ic_wallpaper, enabled = canApply, onClick = apply),
-                                DockOrbAction("Share wallpaper link", R.drawable.ic_share, enabled = wallpaperShareLink(id) != null, onClick = share)),
+                                DockOrbAction(if (savedUri != null) "Share image" else "Share wallpaper link", R.drawable.ic_share, enabled = if (savedUri != null) safe else wallpaperShareLink(id) != null) { if (savedUri != null) { try { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(context.contentResolver.getType(savedUri) ?: "image/*").putExtra(Intent.EXTRA_STREAM, savedUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share image")) } catch (_: Exception) { model.message("Could not share this image.") } } else share() }),
                                 opensMenuOnTap = true, longPressLabel = if (canDownload) "Download wallpaper" else "Download unavailable",
                                 onLongPress = { if (canDownload) download() }))
                     }
@@ -496,7 +509,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
                         enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                         BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
-                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction)
+                            onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction, tint = settings.dockTint)
                     }
                 }
             }
@@ -504,7 +517,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     val selectedApplyUri = applyUri
     if (selectedApplyUri != null && detail != null && imageVisible) WallpaperApplyDialog(uri = selectedApplyUri,
         sensitive = displayPurity != Purity.SFW, onClose = { applyUri = null }, onApplied = { model.message("Wallpaper applied.") },
-        enableRotation = settings.experimentalRotation)
+        enableRotation = settings.experimentalRotation, dockSettings = settings)
 }
 
 internal fun wallpaperShareLink(id: String): String? = id.takeIf { it.matches(Regex("[a-zA-Z0-9]{6}")) }?.let { "https://wallhaven.cc/w/$it" }

@@ -22,6 +22,7 @@ class PrivacyPolicyTest {
             assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(purity, false, defaults, true))
         }
         assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(Purity.UNKNOWN, true, defaults, true))
+        assertEquals(MediaPresentation.VISIBLE, MediaPolicy.presentation(Purity.UNKNOWN, true, defaults, true, localFile = true))
         assertEquals(MediaPresentation.HIDDEN, MediaPolicy.presentation(Purity.UNKNOWN, true, defaults.copy(blurUnknown = false), true))
     }
     @Test fun `thumbnail blur preferences apply independently`() {
