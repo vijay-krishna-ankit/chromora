@@ -22,7 +22,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - The README and website include an AI-edited Home illustration alongside emulator screenshots of Search, Settings and Appearance; the Home illustration may differ from the app interface.
 
-- Separate manually dispatched release and pre-release workflows increment the patch and version code and commit the change to `main`. Pre-release app versions and tags carry a `-pre.1` suffix. A live GitHub Actions verification remains pending.
+- Separate manually dispatched release and pre-release workflows commit version changes to `main`. Pre-releases target the patch after the current stable version and increment their `-pre.<sequence>` suffix; stable releases use that target patch or increment the patch when no pre-release is current. Both increment the version code. A live GitHub Actions verification remains pending.
 
 - Browsing motion: grid press feedback and viewer open/return transitions, viewer swipe depth, search entry/result fades, download status motion and theme accent/preview transitions are implemented. Sensitive-content gates remain in place; visual, foldable and high-refresh physical-device checks remain pending.
 
