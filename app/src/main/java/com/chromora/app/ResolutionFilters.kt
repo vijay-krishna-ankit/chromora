@@ -26,7 +26,7 @@ private val sizeGroups = listOf(
 )
 
 @Composable
-fun ResolutionAndRatioFilters(filters: Filters, onChange: (Filters) -> Unit) {
+internal fun ResolutionFilters(filters: Filters, onChange: (Filters) -> Unit) {
     var mode by rememberSaveable { mutableStateOf(if (filters.resolutions.isNotBlank()) "Exact" else if (filters.minimum.isNotBlank()) "At least" else "Any") }
     var group by rememberSaveable { mutableStateOf(sizeGroups.first().name) }
     var custom by rememberSaveable { mutableStateOf(false) }
@@ -40,7 +40,6 @@ fun ResolutionAndRatioFilters(filters: Filters, onChange: (Filters) -> Unit) {
             onChange(filters.copy(minimum = "", resolutions = next.joinToString(",")))
         }
     }
-    Text("Resolution", style = MaterialTheme.typography.titleSmall)
     Text("Choose a minimum size or match exact dimensions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Any", "At least", "Exact").forEach { value ->
@@ -88,10 +87,17 @@ fun ResolutionAndRatioFilters(filters: Filters, onChange: (Filters) -> Unit) {
             }) { Text(if (mode == "Exact") "Add exact size" else "Set minimum size") }
         }
     }
-    Spacer(Modifier.height(12.dp))
-    Text("Aspect ratios", style = MaterialTheme.typography.titleSmall)
-    Text("Choose any combination, or leave all unselected.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun AspectRatioFilters(filters: Filters, onChange: (Filters) -> Unit) {
     val selectedRatios = filters.ratios.split(',').filter { it.isNotBlank() }.toSet()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Choose one or more ratios.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        TextButton(enabled = selectedRatios.isNotEmpty(), onClick = { onChange(filters.copy(ratios = "")) }) {
+            Text("Clear ratios")
+        }
+    }
     listOf("Portrait" to listOf("9x16", "10x16"), "Wide" to listOf("16x9", "16x10"),
         "Ultrawide" to listOf("21x9", "32x9", "48x9"), "Standard & square" to listOf("4x3", "5x4", "1x1")).forEach { (label, ratios) ->
         Text(label, style = MaterialTheme.typography.labelMedium)

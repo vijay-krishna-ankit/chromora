@@ -4,6 +4,16 @@
 
 ## Unreleased
 
+- Added one-tap Clear actions to active resolution, aspect ratio, and color tiles.
+
+- Marked active image filters and content ratings with checkmarks, added Clear ratios, and corrected the search field error styling for invalid filter selections.
+
+- Moved search confirmations into dismissible messages below the header. Validation errors stay visible until dismissed or edited.
+
+- Added a theme-colored Applied preset panel. Tap × to restore the filters you had before applying a preset.
+
+- Made categories and content ratings directly selectable, grouped image filters into three tiles with dedicated editors, and placed matching sort buttons above the image filters. Recent searches appear on field focus, preset actions sit below Image filters, and the submit button stays visible above the dock or keyboard.
+
 - Restore the default launcher icon after an update removes the selected icon.
 - Changed pre-releases to target the next stable patch and increment their suffix; stable releases promote that patch. Both workflows increment the build number.
 - Refreshed the website's Settings and Appearance screenshots using the current emulator build.

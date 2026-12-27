@@ -570,6 +570,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         (savedOpen && downloadedImages.any { it.purity != Purity.SFW })
     LaunchedEffect(account.busy, account.connected, state.filters.nsfw) { if (!account.busy && !account.connected && state.filters.nsfw) model.removeNsfw() }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val searchPreset = rememberPresetSelection()
     var searchFilterSection by rememberSaveable { mutableStateOf("") }
     var searchFilterRequest by rememberSaveable { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
@@ -760,7 +761,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     onUseDefaultDownloadFolder = ::useDefaultDownloadFolder,
                     onFindExistingDownloads = ::requestExistingImages)
             } else if (searchOpen) {
-                SearchPanel(model, allowNsfw = account.connected, settingsModel = settingsModel, initialFilterSection = searchFilterSection, filterRequest = searchFilterRequest, focusRequester = searchFocusRequester,
+                SearchPanel(model, allowNsfw = account.connected, settingsModel = settingsModel, preset = searchPreset, initialFilterSection = searchFilterSection, filterRequest = searchFilterRequest, focusRequester = searchFocusRequester,
                     onClose = { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
             } else if (savedOpen) {
                 LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom,
@@ -861,7 +862,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             },
             onLibrary = { navigateToTab("Library", pageWidthPx) },
             onSettings = { navigateToTab("Settings", pageWidthPx) },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DockBottomPadding)
                 .graphicsLayer { alpha = if (dockFaded) 0.8f else 1f; compositingStrategy = CompositingStrategy.ModulateAlpha }
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); dockFaded = false } })
         if (showDownloadSetup) AlertDialog(
@@ -1004,6 +1005,11 @@ internal class MovingSelectionShape(private val deformation: Float, private val 
     }
 }
 
+private val DockBottomPadding = 12.dp
+private val DockControlHeight = 48.dp
+private val DockInnerPadding = 4.dp
+internal val SearchDockClearance = DockBottomPadding + DockControlHeight + DockInnerPadding * 2 + 8.dp
+
 internal data class DockOrbAction(val label: String, val icon: Int = R.drawable.ic_filters, val enabled: Boolean = true, val onClick: () -> Unit)
 internal data class DockOrb(val label: String, val icon: Int, val onClick: () -> Unit, val actions: List<DockOrbAction>, val opensMenuOnTap: Boolean = false, val longPressLabel: String? = null, val onLongPress: (() -> Unit)? = null)
 internal val blobIdleMotionKey = SemanticsPropertyKey<Float>("BlobIdleMotion")
@@ -1068,7 +1074,7 @@ internal fun BottomPill(selected: String, onHome: () -> Unit, onLibrary: () -> U
       Box {
       if (glassStyle != "Solid") LiquidDockBackdrop(backdrop, scheme.background, Modifier.matchParentSize(), frost = frost, refraction = refraction)
       Box(Modifier.background(Brush.verticalGradient(glass.stops))) {
-      BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp).height(48.dp).onGloballyPositioned { dockBounds = it.boundsInRoot() }) {
+      BoxWithConstraints(Modifier.fillMaxWidth().padding(DockInnerPadding).height(DockControlHeight).onGloballyPositioned { dockBounds = it.boundsInRoot() }) {
         val target = controlBounds[activeSelection]
         val container = dockBounds
         if (target != null && container != null) {
