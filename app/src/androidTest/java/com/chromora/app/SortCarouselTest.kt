@@ -137,7 +137,10 @@ class SortCarouselTest {
     @Test fun sortDialogSelectsToplistAndPeriod() {
         var filters by mutableStateOf(Filters())
         rule.setContent { MaterialTheme { Column { SortFilterControls(filters, { filters = it }, animate = false) } } }
-        rule.onNodeWithContentDescription("Sort by: Latest").performClick()
+        rule.onNodeWithText("Newest first").performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals("asc", filters.order) }
+        rule.onNodeWithText("Oldest first").performClick()
+        rule.onNodeWithContentDescription("Sort by: Date added").performClick()
         rule.onNodeWithText("Toplist").performScrollTo().performClick()
         rule.onNodeWithText("Toplist period").assertIsDisplayed()
         rule.onNodeWithText("1y").performClick()
@@ -145,5 +148,9 @@ class SortCarouselTest {
         rule.onNodeWithContentDescription("Sort by: Toplist").performClick()
         rule.onNodeWithText("Favorites").performScrollTo().performClick()
         rule.onNodeWithText("Toplist period").assertDoesNotExist()
+        rule.onNodeWithText("Most first").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Sort by: Favorites").performClick()
+        rule.onNodeWithText("Random").performScrollTo().performClick()
+        rule.onNodeWithText("Descending").assertDoesNotExist()
     }
 }

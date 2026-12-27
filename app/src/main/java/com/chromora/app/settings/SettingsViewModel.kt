@@ -178,7 +178,20 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
               catch (_: Exception) { onComplete(false) }
         }
     }
-    fun saveFilterPreset(name: String, value: Filters) = save { repo.saveFilterPreset(name, value) }
+    fun saveFilterPreset(name: String, value: Filters, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val saved = try {
+                repo.saveFilterPreset(name, value)
+                messageState.value = null
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            onComplete(saved)
+        }
+    }
     fun deleteFilterPreset(name: String) = save { repo.deleteFilterPreset(name) }
     fun resetAppearance() = save { repo.resetAppearance() }
     fun setAppLock(enabled: Boolean, onComplete: (Boolean) -> Unit) {
