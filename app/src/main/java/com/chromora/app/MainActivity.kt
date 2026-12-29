@@ -542,7 +542,6 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     fun useDefaultDownloadFolder() {
         settingsModel.downloadFolder(null)
         showDownloadSetup = false
-        requestExistingImages()
     }
     LaunchedEffect(initialSettings, settings.downloadFolderSetupComplete) {
         if (initialSettings != null && !settings.downloadFolderSetupComplete) showDownloadSetup = true
@@ -764,8 +763,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 SearchPanel(model, allowNsfw = account.connected, settingsModel = settingsModel, preset = searchPreset, initialFilterSection = searchFilterSection, filterRequest = searchFilterRequest, focusRequester = searchFocusRequester,
                     onClose = { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
             } else if (savedOpen) {
-                LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, state.filters, privacy, account.connected, navigationBottom,
-                    libraryFilter = libraryFilter,
+                LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, privacy, navigationBottom,
+                    libraryFilter = libraryFilter, onLibraryFilterChange = { libraryFilter = it },
                     onOpen = { wallpaper, items, uris, bounds ->
                         viewerOrigin = bounds; keepBrowseForViewer = bounds != null && settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(); viewerItems = items; viewerSavedUris = uris; onViewerIdChange(wallpaper.id)
                     })
@@ -777,17 +776,30 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 onClearSearch = model::clearSearch
             )
             if (state.offlineCached) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text("Could not connect · showing saved results", style = MaterialTheme.typography.labelMedium)
+                    Text("Some images may not be available in the cache.", style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        TextButton(onClick = model::refresh) { Text("Retry") }
+                        TextButton(onClick = { navigateToTab("Library", pageWidthPx) }) { Text("Open Library") }
+                    }
+                }
+            }
+            if (state.refreshFailed && state.items.isNotEmpty() && !state.offlineCached) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Offline · cached results", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.error ?: "Could not refresh wallpapers.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = model::refresh) { Text("Retry") }
                 }
             }
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { haptics.click(); model.refresh() }, state = pullState, indicator = {}, modifier = Modifier.fillMaxSize()) {
             if (state.items.isEmpty() && state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ChromoraLoadingBar(settings.motion != "Off", iconTheme = settings.selectedAppIcon) }
             } else if (state.items.isEmpty() && state.error != null) {
-                MessagePanel(state.error!!, "Retry", if (state.refreshFailed) model::refresh else model::loadNext)
+                MessagePanel(state.error!!, "Retry", if (state.refreshFailed) model::refresh else model::loadNext,
+                    "Open Library") { navigateToTab("Library", pageWidthPx) }
             } else if (state.items.isEmpty() && state.page > 0) {
-                MessagePanel("No wallpapers found. Try refreshing later.", "Refresh", model::refresh)
+                MessagePanel("No wallpapers match this search and its filters.", "Adjust filters",
+                    { searchFilterSection = ""; searchOpen = true }, "Refresh", model::refresh)
             } else {
                 Box(Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -796,12 +808,12 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     modifier = Modifier.graphicsLayer { alpha = if (settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) resultReveal.value else 1f },
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp + navigationBottom),
                     horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
-                    items(state.items, key = { it.id }, contentType = { "wallpaper" }) { wallpaper -> WallpaperTile(wallpaper, settings, state.filters, privacy, account.connected,
+                    items(state.items, key = { it.id }, contentType = { "wallpaper" }) { wallpaper -> WallpaperTile(wallpaper, settings, state.filters, privacy, account.connected, state.offlineCached,
                         onClick = { bounds -> viewerOrigin = bounds; keepBrowseForViewer = bounds != null && settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(); viewerItems = state.items; viewerSavedUris = emptyMap(); onViewerIdChange(wallpaper.id) }, onLike = savedModel::addFavorite) }
                     if (state.loading) item(key = "loading", contentType = "loading", span = StaggeredGridItemSpan.FullLine) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ChromoraLoadingBar(settings.motion != "Off", iconTheme = settings.selectedAppIcon) }
                     }
-                    if (state.error != null) item(key = "error", contentType = "error", span = StaggeredGridItemSpan.FullLine) {
+                    if (state.error != null && !state.refreshFailed) item(key = "error", contentType = "error", span = StaggeredGridItemSpan.FullLine) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(state.error!!); TextButton(onClick = if (state.refreshFailed) model::refresh else model::loadNext) { Text("Retry") }
                         }
@@ -832,12 +844,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                         DockOrbAction("Sort", R.drawable.ic_sort_descending) { searchFilterSection = "Sort"; searchOpen = true },
                         DockOrbAction("Random wallpapers", R.drawable.ic_refresh) { model.applyFilters(state.filters.copy(sorting = "random")) },
                         DockOrbAction("Content rating", R.drawable.ic_privacy) { searchFilterSection = "Ratings"; searchOpen = true }))
-                savedOpen && !settingsOpen && !searchOpen -> DockOrb("Library options", R.drawable.ic_filters,
-                    onClick = {}, actions = listOf(
-                        DockOrbAction("Show all", R.drawable.ic_library) { libraryFilter = "Both" },
-                        DockOrbAction("Show liked", R.drawable.ic_favorite) { libraryFilter = "Liked" },
-                        DockOrbAction("Show downloaded", R.drawable.ic_download) { libraryFilter = "Downloaded" },
-                        DockOrbAction("Refresh downloads", R.drawable.ic_refresh) { downloadsModel.refresh() }), opensMenuOnTap = true)
+                savedOpen && !settingsOpen && !searchOpen -> DockOrb("Refresh downloads", R.drawable.ic_refresh,
+                    onClick = downloadsModel::refresh, actions = emptyList())
                 else -> null
             },
             onHome = {
@@ -865,6 +873,17 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DockBottomPadding)
                 .graphicsLayer { alpha = if (dockFaded) 0.8f else 1f; compositingStrategy = CompositingStrategy.ModulateAlpha }
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); dockFaded = false } })
+        if (viewerId == null && !showDownloadSetup && !searchKeyboardVisible) {
+            val hint = when {
+                homeVisible && state.page > 0 && !state.loading && !state.refreshing ->
+                    "home_orb" to "Tap search for filters. Hold or swipe up for sort, random wallpapers and ratings."
+                savedOpen && !settingsOpen && !searchOpen ->
+                    "library_orb" to "Tap the refresh button to look for downloaded wallpapers."
+                else -> null
+            }
+            if (hint != null) DiscoveryHint(hint.first, hint.second,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 80.dp))
+        }
         if (showDownloadSetup) AlertDialog(
             onDismissRequest = { settingsModel.downloadFolder(null); showDownloadSetup = false },
             title = { Text("Set up downloads") },
@@ -881,7 +900,8 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
       }
       }
     }
-    val liveViewerItems = (viewerItems ?: state.items).map { item ->
+    val viewerSource = viewerItems ?: if (savedOpen) favorites.filter { it.id == viewerId } else state.items
+    val liveViewerItems = viewerSource.map { item ->
         val uri = viewerSavedUris[item.id] ?: downloadedImageUris[item.id]
         val downloaded = uri?.let { target -> downloadedImages.firstOrNull { it.uri == target } }
         val favorite = favorites.firstOrNull { it.id == item.id }
@@ -895,6 +915,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         val image = (viewerSavedUris[id] ?: downloadedImageUris[id])?.let { uri -> downloadedImages.firstOrNull { it.uri == uri } }
         val favorite = favorites.firstOrNull { it.id == id }
         WallpaperViewer(id = id, items = liveViewerItems, settings = settings, allowNsfw = account.connected,
+        fromLibrary = savedOpen && liveViewerItems.any { it.id == id },
         isFavorite = favorites.any { it.id == id }, onToggleFavorite = savedModel::toggle, favoriteError = savedError,
         onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); keepBrowseForViewer = false; viewerOrigin = null; viewerItems = null; viewerSavedUris = emptyMap() },
         originBounds = viewerOrigin, onPrepareClose = { keepBrowseForViewer = true },
@@ -1139,13 +1160,13 @@ private fun DockOrbControl(orb: DockOrb, actionsExpanded: Boolean, orbOnLeft: Bo
         }
     }
     BackHandler(enabled = actionsExpanded) { onExpandedChange(false) }
-    Box(modifier.size(48.dp).clip(CircleShape).semantics { semanticsSelected = orbSelected }.pointerInput(Unit) {
+    Box(modifier.size(48.dp).clip(CircleShape).semantics { semanticsSelected = orbSelected }.pointerInput(orb.actions.isNotEmpty()) {
                 var dragDistance = 0f
                 detectVerticalDragGestures(
                     onDragStart = { dragDistance = 0f },
                     onVerticalDrag = { _, amount -> dragDistance += amount },
                     onDragEnd = {
-                        if (dragDistance <= -24.dp.toPx()) {
+                        if (dragDistance <= -24.dp.toPx() && orb.actions.isNotEmpty()) {
                             haptics.longPress()
                             currentExpandedChange(true)
                         }
@@ -1153,9 +1174,12 @@ private fun DockOrbControl(orb: DockOrb, actionsExpanded: Boolean, orbOnLeft: Bo
                     onDragCancel = { dragDistance = 0f }
                 )
             }.combinedClickable(
-                onClickLabel = if (actionsExpanded) "Close actions" else orb.label, onLongClickLabel = orb.longPressLabel ?: "More actions",
+                onClickLabel = if (actionsExpanded) "Close actions" else orb.label,
+                onLongClickLabel = if (orb.onLongPress != null || orb.actions.isNotEmpty()) orb.longPressLabel ?: "More actions" else null,
                 onClick = { haptics.click(); if (actionsExpanded) onExpandedChange(false) else if (orb.opensMenuOnTap) onExpandedChange(true) else orb.onClick() },
-                onLongClick = { if (!actionsExpanded) { haptics.longPress(); if (orb.onLongPress != null) orb.onLongPress.invoke() else onExpandedChange(true) } }
+                onLongClick = if (orb.onLongPress != null || orb.actions.isNotEmpty()) {
+                    { if (!actionsExpanded) { haptics.longPress(); if (orb.onLongPress != null) orb.onLongPress.invoke() else onExpandedChange(true) } }
+                } else null
             ), contentAlignment = Alignment.Center) {
                 DockSymbol(if (actionsExpanded) R.drawable.ic_close else orb.icon, if (actionsExpanded) "Close actions" else orb.label,
                     if (orbSelected) selectedContent else foreground, if (orbSelected) null else iconOutline)
@@ -1191,7 +1215,7 @@ internal fun RadialOrbMenu(actions: List<DockOrbAction>, orbOnLeft: Boolean, exp
         return
     }
     val menuWidth = 224.dp
-    val menuHeight = 176.dp
+    val menuHeight = if (actions.size == 2) 200.dp else 176.dp
     val haptics = rememberChromoraHaptics()
     val scheme = MaterialTheme.colorScheme
     val glass = remember(scheme, glassStyle, backdrop != null, tint) { dockGlassStyle(scheme, hasBackdrop = backdrop != null, solid = glassStyle == "Solid", tint = tint) }
@@ -1250,9 +1274,9 @@ internal fun RadialOrbMenu(actions: List<DockOrbAction>, orbOnLeft: Boolean, exp
 }
 
 internal fun radialActionOffsets(count: Int): List<Offset> {
+    if (count == 2) return listOf(Offset(-52f, -92f), Offset(10f, -92f))
     val angles = when (count) {
         1 -> listOf(-82)
-        2 -> listOf(-126, 12)
         3 -> listOf(-126, -57, 12)
         4 -> listOf(-126, -82, -31, 12)
         else -> emptyList()
@@ -1282,10 +1306,30 @@ private data class LibraryEntry(
     val purity: Purity get() = download?.purity ?: wallpaper?.purity ?: Purity.UNKNOWN
 }
 
+internal fun libraryDimensions(wallpaper: Wallpaper?, width: Int, height: Int): Pair<Int, Int> {
+    if (width > 0 && height > 0) return width to height
+    return (wallpaper?.width ?: 0) to (wallpaper?.height ?: 0)
+}
+
+private const val ALL_LIBRARY_RATINGS = 15
+internal fun libraryRatingEnabled(mask: Int, purity: Purity): Boolean = mask and (1 shl purity.ordinal) != 0
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LibraryRatingFilters(mask: Int, onChange: (Int) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Purity.entries.forEach { purity ->
+            RatingFilterChip(purity, libraryRatingEnabled(mask, purity), enabled = true) {
+                onChange(mask xor (1 shl purity.ordinal))
+            }
+        }
+    }
+}
+
 @Composable
 private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<DownloadedImage>, downloadJobs: List<WorkInfo>,
-    downloadsModel: DownloadsViewModel, error: String?, settings: AppSettings, filters: Filters, privacy: PrivacyOptions,
-    allowNsfw: Boolean, navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String,
+    downloadsModel: DownloadsViewModel, error: String?, settings: AppSettings, privacy: PrivacyOptions,
+    navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onLibraryFilterChange: (String) -> Unit,
     onOpen: (Wallpaper, List<Wallpaper>, Map<String, android.net.Uri>, Rect?) -> Unit) {
     val downloadError by downloadsModel.error.collectAsStateWithLifecycle()
     val checkingRatings by downloadsModel.checkingRatings.collectAsStateWithLifecycle()
@@ -1309,16 +1353,26 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
         }
         entries.distinctBy { it.key }
     }
-    val visibleEntries = remember(allEntries, libraryFilter) {
-        when (libraryFilter) {
+    var sort by rememberSaveable { mutableStateOf("Library order") }
+    var ratingMask by rememberSaveable { mutableIntStateOf(ALL_LIBRARY_RATINGS) }
+    val visibleEntries = remember(allEntries, libraryFilter, sort, ratingMask) {
+        val filtered = when (libraryFilter) {
             "Liked" -> allEntries.filter { it.liked }
             "Downloaded" -> allEntries.filter { it.download != null }
             else -> allEntries
         }
+        val rated = filtered.filter { libraryRatingEnabled(ratingMask, it.purity) }
+        when (sort) {
+            "Name A–Z" -> rated.sortedBy { (it.download?.name ?: it.wallpaperId.orEmpty()).lowercase() }
+            "Name Z–A" -> rated.sortedByDescending { (it.download?.name ?: it.wallpaperId.orEmpty()).lowercase() }
+            else -> rated
+        }
     }
     fun viewerKey(entry: LibraryEntry): String? = entry.wallpaperId ?: entry.download?.uri?.let { "local:$it" }
     val viewerItems = visibleEntries.mapNotNull { entry -> viewerKey(entry)?.let { id ->
-        entry.wallpaper?.copy(purity = entry.purity) ?: Wallpaper(id, entry.purity, null,
+        entry.wallpaper?.copy(purity = entry.purity)?.let { wallpaper ->
+            withLocalDimensions(wallpaper, entry.download?.width ?: 0, entry.download?.height ?: 0)
+        } ?: Wallpaper(id, entry.purity, null,
             entry.download?.width ?: 0, entry.download?.height ?: 0)
     } }.distinctBy { it.id }
     val viewerUris = visibleEntries.mapNotNull { entry ->
@@ -1331,12 +1385,19 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
     }
     val visibleJobs = downloadJobs.filter { it.state != WorkInfo.State.SUCCEEDED && it.state != WorkInfo.State.CANCELLED }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Library", style = MaterialTheme.typography.headlineSmall)
-                Text(if (libraryFilter == "Both") "All" else libraryFilter, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
+        FeedHeader(settings.selectedAppIcon, null, onSearch = {}, onClearSearch = {})
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val views = listOf("All items", "Liked", "Downloaded")
+            val sorts = listOf("Library order", "Name A–Z", "Name Z–A")
+            OptionDial(views, views.indexOf(if (libraryFilter == "Both") "All items" else libraryFilter),
+                { onLibraryFilterChange(if (it == 0) "Both" else views[it]) },
+                animate = settings.motion != "Off", description = "Library view", tag = "library_view",
+                modifier = Modifier.weight(1f), forceSheet = true)
+            OptionDial(sorts, sorts.indexOf(sort), { sort = sorts[it] },
+                animate = settings.motion != "Off", description = "Sort library", tag = "library_sort",
+                modifier = Modifier.weight(1f), forceSheet = true)
         }
+        LibraryRatingFilters(ratingMask) { ratingMask = it }
         (error ?: downloadError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         if (checkingRatings) Text("Checking Wallhaven ratings from filenames…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             if (libraryFilter != "Liked" && visibleJobs.isNotEmpty()) {
@@ -1361,9 +1422,9 @@ private fun LibraryScreen(favorites: List<Wallpaper>, downloadedImages: List<Dow
             }
             if (visibleEntries.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(when (libraryFilter) { "Liked" -> "No liked wallpapers yet. Tap the heart to keep one here."; "Downloaded" -> "Downloaded wallpapers from your selected folder will appear here."; else -> "Your liked and downloaded wallpapers will appear here." })
+                    Text(if (ratingMask != ALL_LIBRARY_RATINGS) "No wallpapers match the selected view and ratings." else when (libraryFilter) { "Liked" -> "No liked wallpapers yet. Tap the heart to keep one here."; "Downloaded" -> "Downloaded wallpapers from your selected folder will appear here."; else -> "Your liked and downloaded wallpapers will appear here." })
                 }
-            } else LibraryWallpaperGrid(visibleEntries, settings, filters, privacy, allowNsfw, navigationBottom, libraryFilter, onOpen = ::openEntry)
+            } else LibraryWallpaperGrid(visibleEntries, settings, privacy, navigationBottom, libraryFilter, onOpen = ::openEntry)
     }
 }
 
@@ -1402,39 +1463,43 @@ internal fun UnknownRatingDialog(name: String, wallpaperId: String?, unknown: Bo
 }
 
 @Composable
-private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
+private fun LibraryWallpaperGrid(entries: List<LibraryEntry>, settings: AppSettings, privacy: PrivacyOptions,
     navigationBottom: androidx.compose.ui.unit.Dp, libraryFilter: String, onOpen: (LibraryEntry, Rect?) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = if (maxWidth < 600.dp) settings.columns else maxOf(settings.columns, (maxWidth.value / 160f).toInt()).coerceAtMost(6)
+        val columns = if (maxWidth < 600.dp) settings.columns else (maxWidth.value / 220f).toInt().coerceIn(2, 6)
         LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(columns), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 100.dp + navigationBottom),
             horizontalArrangement = Arrangement.spacedBy(settings.spacing.dp), verticalItemSpacing = settings.spacing.dp) {
             items(entries, key = { it.key }) { entry ->
-                LibraryWallpaperTile(entry, settings, filters, privacy, allowNsfw, libraryFilter, onClick = { bounds -> onOpen(entry, bounds) })
+                LibraryWallpaperTile(entry, settings, privacy, libraryFilter, onClick = { bounds -> onOpen(entry, bounds) })
             }
         }
     }
 }
 
 @Composable
-private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
+private fun LibraryWallpaperTile(entry: LibraryEntry, settings: AppSettings, privacy: PrivacyOptions,
     libraryFilter: String, onClick: (Rect?) -> Unit) {
     val tileOrigin = remember(entry.key) { TileOrigin() }
     val haptics = rememberChromoraHaptics()
     val wallpaper = entry.wallpaper
     val purity = entry.purity
-    val allowed = filters.allows(purity) && (purity != Purity.NSFW || allowNsfw)
-    val ratio = when {
-        wallpaper != null -> wallpaperTileRatio(wallpaper.width, wallpaper.height)
-        entry.download != null -> wallpaperTileRatio(entry.download.width, entry.download.height)
-        else -> 0.8f
-    }
+    val (width, height) = libraryDimensions(wallpaper, entry.download?.width ?: 0, entry.download?.height ?: 0)
+    var loadedRatio by remember(entry.key) { mutableStateOf<Float?>(null) }
+    val ratio = if (width > 0 && height > 0) wallpaperTileRatio(width, height) else loadedRatio ?: wallpaperTileRatio(0, 0)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(ratio).onGloballyPositioned { tileOrigin.bounds = it.boundsInRoot() }.clip(RoundedCornerShape(settings.corners.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            ProtectedImageGate(purity = purity, allowed = allowed, options = privacy, viewer = false, onOpen = { haptics.click(); onClick(tileOrigin.bounds) },
+            ProtectedImageGate(purity = purity, allowed = true, options = privacy, viewer = false, onOpen = { haptics.click(); onClick(tileOrigin.bounds) },
                 motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()) {
                 val imageModel: Any? = entry.download?.uri ?: wallpaper?.thumbnail
                 if (imageModel != null) AsyncImage(model = imageModel, contentDescription = "${purity.name} wallpaper ${wallpaper?.id ?: entry.download?.name}",
-                    contentScale = if (settings.crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    contentScale = if (settings.crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                    onSuccess = { result ->
+                        val size = result.painter.intrinsicSize
+                        if (width <= 0 || height <= 0) {
+                            if (size.width.isFinite() && size.height.isFinite() && size.width >= 1f && size.height >= 1f)
+                                loadedRatio = wallpaperTileRatio(size.width.toInt(), size.height.toInt())
+                        }
+                    })
                 else Text("Rating unknown", modifier = Modifier.align(Alignment.Center))
             }
             val rating = ratingColors(purity)
@@ -1500,18 +1565,19 @@ internal fun FeedHeader(selectedIcon: Int, activeQuery: String?, onSearch: () ->
     }
 }
 @Composable
-private fun MessagePanel(message: String, action: String, onClick: () -> Unit) {
+private fun MessagePanel(message: String, action: String, onClick: () -> Unit, secondaryAction: String? = null, onSecondaryClick: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(12.dp))
         Button(onClick = onClick) { Text(action) }
+        if (secondaryAction != null && onSecondaryClick != null) TextButton(onClick = onSecondaryClick) { Text(secondaryAction) }
     }
 }
 
 private class TileOrigin(var bounds: Rect? = null)
 
 @Composable
-private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean,
+private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: Filters, privacy: PrivacyOptions, allowNsfw: Boolean, offlineCached: Boolean,
     onClick: (Rect?) -> Unit, onLike: ((Wallpaper) -> Unit)? = null) {
     val tileOrigin = remember(wallpaper.id) { TileOrigin() }
     val haptics = rememberChromoraHaptics()
@@ -1527,8 +1593,15 @@ private fun WallpaperTile(wallpaper: Wallpaper, settings: AppSettings, filters: 
             if (!wallpaper.thumbnail.isNullOrBlank()) {
                 val preferred = remember(wallpaper.id, wallpaper.thumbnail) { originalThumbnailUrl(wallpaper.thumbnail, wallpaper.id) }
                 var imageUrl by remember(wallpaper.id, wallpaper.thumbnail) { mutableStateOf(preferred) }
+                var imageFailed by remember(wallpaper.id, wallpaper.thumbnail) { mutableStateOf(false) }
                 AsyncImage(model = imageUrl, contentDescription = "${wallpaper.purity.name} wallpaper ${wallpaper.id}", contentScale = if (settings.crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                    onError = { if (imageUrl == preferred) imageUrl = wallpaper.thumbnail.takeIf { it != preferred } ?: fallbackThumbnailUrl(preferred, wallpaper.id) ?: imageUrl })
+                    onSuccess = { imageFailed = false },
+                    onError = {
+                        val fallback = if (imageUrl == preferred) wallpaper.thumbnail.takeIf { it != preferred } ?: fallbackThumbnailUrl(preferred, wallpaper.id) else null
+                        if (fallback != null && fallback != imageUrl) imageUrl = fallback else imageFailed = true
+                    })
+                if (imageFailed) Text(if (offlineCached) "Image unavailable; it may not be cached." else "Image unavailable",
+                    modifier = Modifier.align(Alignment.Center).padding(8.dp), style = MaterialTheme.typography.bodySmall)
             } else Text("Image unavailable", modifier = Modifier.align(Alignment.Center))
         }
         val rating = ratingColors(wallpaper.purity)

@@ -721,11 +721,11 @@ internal fun SortFilterControls(filters: Filters, onChange: (Filters) -> Unit, a
 @Composable
 internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, animate: Boolean,
     description: String, tag: String, modifier: Modifier = Modifier, familyColors: List<Color>? = null,
-    centerFraction: Float = 1f / 3f, uniformLabels: Boolean = false, tonalButton: Boolean = false) {
+    centerFraction: Float = 1f / 3f, uniformLabels: Boolean = false, tonalButton: Boolean = false, forceSheet: Boolean = false) {
     val haptics = rememberChromoraHaptics()
     var expanded by rememberSaveable(tag) { mutableStateOf(false) }
     val current = selectedIndex.coerceIn(0, options.lastIndex)
-    if (options.size <= 3) {
+    if (options.size <= 3 && !forceSheet) {
         Row(modifier.testTag(tag).selectableGroup().clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -783,11 +783,11 @@ internal fun OptionDial(options: List<String>, selectedIndex: Int, onSelect: (In
     }
 }
 @Composable
-private fun RatingFilterChip(purity: Purity, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun RatingFilterChip(purity: Purity, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val haptics = rememberChromoraHaptics()
     val rating = ratingColors(purity)
     FilterChip(selected = selected, enabled = enabled, onClick = { haptics.selection(); onClick() },
-        label = { Text(if (purity == Purity.SKETCHY) "Sketchy" else purity.name) },
+        label = { Text(when (purity) { Purity.SKETCHY -> "Sketchy"; Purity.UNKNOWN -> "Unknown"; else -> purity.name }) },
         leadingIcon = if (selected) ({
             Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = rating.foreground)
         }) else null,

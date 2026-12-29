@@ -26,9 +26,10 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Settings toggles:** Split-capsule switches use the active theme, keep touch feedback within the track and show a minus or check to make their state clear.
 - **Wallpaper positioning:** Choose a composition guide from the guide picker, or use Full preview and Back to editing to hide and restore the controls. With experimental free rotation enabled, select both Home and Lock to adjust each screen's rotation independently; positioning and zoom remain shared.
 - **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
-- **Floating dock:** A subtly outlined, theme-aware highlight follows the dock and context-button curves and flows between selected items; the dock has no drop shadow. Use the icon-only main navigation dock to switch pages; the floppy-disk icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
-- **Library orb:** Tap to choose All, Liked or Downloaded, or to refresh downloads. The current view appears beneath the Library title.
+- **Floating dock:** A subtly outlined, theme-aware highlight follows the dock and context-button curves and flows between selected items; the dock has no drop shadow. Use the icon-only main navigation dock to switch pages; the bookmark icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
+- **Library:** Browse a gallery with All, Liked and Downloaded views, name sorting, and independent SFW, Sketchy, NSFW and Unknown rating toggles. The phone grid follows the Feed layout column setting. Tap the Library orb to refresh downloads. Saved wallpapers are independent of Home and Search filters and account connection, and thumbnails follow Content Privacy settings.
 - **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
+- **Discovery hints:** One-time, dismissible messages explain the context orb on Home, Library and the viewer. They disappear automatically.
 - **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; Sketchy and NSFW labels appear beside the resolution, and a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
 - **Image rating:** For saved or downloaded images, use the viewer's rating control to review the local content rating; unknown ratings show a warning.
 - **Local image viewer:** Images without a Wallhaven ID use the same info control and options menu, with Set and Share available where permitted.
@@ -37,7 +38,7 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Accessible dock:** Main destinations and the context orb have 48 dp touch targets, and the orb position follows the layout direction.
 - **Dock style:** Choose Glass or Solid in Appearance. Glass provides Frost and Refraction sliders, with Frost set to 30 by default. Refraction requires Android 13 or later.
 - **Glass icons:** Dock and radial icons use a steady theme-aware color. The Glass controls include a tint slider from 0 to 100; icons gain a contrasting edge when needed.
-- **Context actions:** Radial actions emerge from the orb and match the dock's Glass or Solid style and effects. Tap the close orb, tap outside, or use Back to dismiss; reduced motion uses an immediate transition.
+- **Context actions:** Radial actions emerge from the orb and match the dock's Glass or Solid style and effects. Two-action menus place their options in a V above the dock. Tap the close orb, tap outside, or use Back to dismiss; reduced motion uses an immediate transition.
 - **Search selection:** The dock highlights the context orb while Search & filters or text search results are open; filter-only results select Home.
 - **Refine a search:** Reopen Search & filters from results to keep the search text while adjusting filters, or use the field's clear button. Returning to Home ends the search.
 - **Discover:** Browse the latest SFW wallpapers, search and filter by category, size, color, ratio and more, or open a shared Wallhaven link directly.
@@ -66,9 +67,10 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Personalize the launcher:** After unlocking the alternate icons, choose adaptive icon styles with centered, distinct layered marks, including circuitry-framed neon Cyberpunk, flowing Aurora and nebula-inspired Cosmic and Stained Glass designs, with matching loading screens and animations; Cyberpunk uses a neon circuit scan, and Cosmic and Stained Glass have standalone marks in Home and About.
 - Unknown-rated remote images remain hidden in the viewer. Opening a local image reveals it; the rating control marks unknown purity.
 - **Take it with you:** Export and restore local Likes and filters. Backups exclude API keys and downloaded files. A bounded snapshot of recent SFW Home results can help when offline; image availability depends on the cache.
-- **Existing downloads:** The default Pictures/Chromora folder can show existing images when Android grants photo access. Chromora looks up ratings for recognized filenames. Downloaded images remain viewable and zoomable from their local files if Wallhaven removes the original or is unavailable. Use the viewer's rating icon to review or change a local rating. Eligible filename-rated downloads can be checked against the original Wallhaven file; unknown ratings show an animated warning.
+- **Recovery:** Empty results offer filter editing. Failed requests offer retry and Library access; saved Home results explain that some images may not be cached.
+- **Existing downloads:** Use Find existing images in Settings → Storage to request photo access for existing images in the default Pictures/Chromora folder. Chromora looks up ratings for recognized filenames. Downloaded images remain viewable and zoomable from their local files if Wallhaven removes the original or is unavailable. Use the viewer's rating icon to review or change a local rating. Eligible filename-rated downloads can be checked against the original Wallhaven file; unknown ratings show an animated warning.
 - **Search limitations:** Tag lookup is unavailable because Wallhaven has no documented tag-search API; use text search instead. Tags with an ID in wallpaper details can be used to search.
-- **Content protection:** Unknown-rated thumbnails are blurred by default and unknown downloads are blocked. NSFW requires a verified API key.
+- **Content protection:** Unknown-rated thumbnails are blurred by default and unknown downloads are blocked. Discovering and downloading NSFW wallpapers requires a verified API key.
 - **Local data:** Wallhaven does not document remote favorite or collection writes. The Library shows local Likes and downloads.
 
 There’s also a nice surprise waiting for curious explorers. ✨
@@ -87,7 +89,7 @@ Home is an edited illustration with generated wallpaper artwork; its interface m
 2. Install Android SDK Platform 37 and use JDK 17 or newer (Android Studio's bundled JDK works).
 3. Run the `app` configuration on an Android 12 (API 31) or newer device or emulator.
 
-The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
+The initial feed uses Wallhaven without an account. On first launch, choose a download folder or keep the default `Pictures/Chromora` location. You can change it in **Settings → Storage**. In **Settings → Account**, you can optionally connect a Wallhaven API key; it is verified and stored encrypted on the device. SFW is the default, and NSFW requires a verified key.
 
 Pull requests run the configured app unit tests with `./gradlew :app:test` (currently the debug variant). Pre-releases target the next patch and increment their sequence and build number; stable releases use that patch. See [building and releasing](docs/BUILDING.md) for signing and release workflows. Local build outputs, IDE files and signing credentials are covered by the repository's Git ignore rules.
 

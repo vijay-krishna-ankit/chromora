@@ -1,8 +1,30 @@
 # Changelog
 
+- Added one-time, dismissible snackbar hints for context actions on Home, Library and the viewer.
+
+- Added clearer empty, connection and cached-image states with recovery actions.
+
+- Replaced the Library dock icon with a bookmark.
+
 - Reduced custom theme drag rendering work by caching wheel artwork, palette calculations and background textures.
 
 ## Unreleased
+
+- Made the Library phone grid follow the Feed layout column setting.
+
+- Added independent Library rating toggles for SFW, Sketchy, NSFW and unknown-rated images.
+
+- Stopped automatically requesting photo access when choosing the default download folder. Existing images can still be found through Storage settings.
+
+- Made the Library orb refresh downloads directly.
+
+- Arranged two-action context menus in a V above the dock, with clear spacing from the dock controls.
+
+- Updated Library view and sort selectors to use the themed selection sheets used in Settings.
+
+- Redesigned the Library as a spacious gallery with view and name-sort controls, the shared Chromora header, and thumbnails that reflect saved image dimensions.
+
+- Fixed Home and Search content-rating filters and account connection blocking access to saved wallpapers in the Library.
 
 - Added one-tap Clear actions to active resolution, aspect ratio, and color tiles.
 

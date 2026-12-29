@@ -33,6 +33,23 @@ import org.junit.Test
 class SortCarouselTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun librarySelectorShowsSelectedOptionAndClosesAfterSelection() {
+        val views = listOf("All items", "Liked", "Downloaded")
+        var selected by mutableStateOf(0)
+        rule.setContent { MaterialTheme {
+            OptionDial(views, selected, { selected = it }, animate = false,
+                description = "Library view", tag = "library_view", forceSheet = true)
+        } }
+        rule.onNodeWithContentDescription("Library view: All items").performClick()
+        rule.onNode(hasText("All items") and isSelected()).assertExists()
+        rule.onNodeWithText("Downloaded").performClick()
+        rule.onNodeWithContentDescription("Library view: Downloaded").assertExists()
+        rule.onNodeWithContentDescription("Library view: Downloaded").performClick()
+        rule.onNode(hasText("Downloaded") and isSelected()).assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithContentDescription("Library view: Downloaded").assertExists()
+    }
+
     @Test fun glassSliderPreviewsBeforeRelease() {
         var preview: Int? = null
         var saved: Int? = null
