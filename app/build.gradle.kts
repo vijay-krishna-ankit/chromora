@@ -26,8 +26,8 @@ android {
         applicationId = "com.chromora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.1.13"
+        versionCode = 19
+        versionName = "0.1.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
