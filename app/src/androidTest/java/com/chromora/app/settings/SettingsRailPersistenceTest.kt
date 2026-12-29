@@ -22,6 +22,24 @@ import org.junit.Test
 import java.io.File
 
 class SettingsRailPersistenceTest {
+    @Test fun chosenDownloadFolderAndSetupStateSurviveReopening() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("download-folder-", ".preferences_pb", context.cacheDir)
+        file.delete()
+        val job = SupervisorJob()
+        try {
+            val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file }))
+            assertFalse(repo.settings.first().downloadFolderSetupComplete)
+            repo.setDownloadFolder("content://example/tree/wallpapers")
+            job.cancelAndJoin()
+            val reopenedJob = SupervisorJob()
+            try {
+                val reopened = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(reopenedJob + Dispatchers.IO), produceFile = { file }))
+                assertEquals("content://example/tree/wallpapers", reopened.settings.first().downloadFolderUri)
+                assertTrue(reopened.settings.first().downloadFolderSetupComplete)
+            } finally { reopenedJob.cancelAndJoin() }
+        } finally { job.cancelAndJoin(); file.delete() }
+    }
     @Test fun dockStyleDefaultsToGlassAndPersists() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File.createTempFile("dock-glass-", ".preferences_pb", context.cacheDir)

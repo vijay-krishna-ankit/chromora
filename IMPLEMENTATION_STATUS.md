@@ -1,5 +1,11 @@
 # Implementation status
 
+- Context-orb hints on Home, Library and the viewer appear once as dismissible, automatically expiring snackbars. Dismissal and persistence passed a focused emulator test; device visual and accessibility checks remain pending.
+
+- Feed empty and failure states now offer relevant recovery actions; cached-result and unavailable-image messages explain cache limitations. Physical-device, small-screen and accessibility verification remains pending.
+
+- The Library dock uses a bookmark icon. Device visual and accessibility checks remain pending.
+
 - The Gradle wrapper specifies the published Gradle 9.6.0 distribution SHA-256; F-Droid inclusion review remains pending.
 - README links to the latest GitHub release and an Obtainium import for the Chromora repository.
 - The website includes GitHub and Obtainium download badges; its Pages workflow publishes changes from `main`.
@@ -32,7 +38,11 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Focused emulator checks exercise zero and adjustable frost, verify unavailable radial actions cannot be activated, and previously exercised background-adaptive icon colors in Light, Dark and AMOLED modes; icons now use steady theme colors to prevent flashing. Library status badges use icons and omit the active filter's status. Alternate adaptive launcher marks are aligned with the default, and their loading animations respect motion settings. Physical-device verification remains pending.
 
-- The Library options orb opens its radial menu on tap for All, Liked, Downloaded and refresh. A colored label shows the current view beneath the title; the duplicate filter chips and header refresh are removed. The added Library collection interface was removed; existing stored local collection data is retained.
+- The Library uses the shared Chromora header, a gallery, and themed view and name-sort selection sheets shared with Settings. Its phone grid follows the Feed layout column setting, and wider screens adapt to available width. Its context orb refreshes downloads directly. Tiles use local image dimensions when available, fall back to saved wallpaper dimensions, and use loaded image dimensions for older entries with missing metadata. Library thumbnails and viewing are independent of Home and Search filters and account connection. Thumbnails follow Content Privacy settings. Physical-device verification remains pending.
+
+- Library rating chips filter SFW, Sketchy, NSFW and unknown items independently of Home and Search, with every rating enabled initially. The viewer follows the filtered Library list, and Content Privacy continues to govern thumbnail concealment. Physical-device verification remains pending.
+
+- Two-action orb menus place both actions in a V above the dock, with clearance from dock controls. Physical-device verification remains pending.
 
 - Home uses the search-icon context orb as its search and filters entry point; the duplicate header button has been removed. Search results retain their active-query controls.
 
@@ -166,12 +176,14 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 - The main pages can also be changed with a horizontal swipe in the content area: left advances through Home, Library and Settings; right reverses. Incoming pages slide in from the corresponding side. Search and the wallpaper viewer keep their own gestures.
 - Library combines local favorites and downloaded images in one destination. Both is selected by default, with Liked and Downloaded filters; entries sharing a Wallhaven ID are merged and carry separate status badges. It scans nested paths under `Pictures/Chromora` across available shared-media volumes, without requesting broad storage permission.
 - First launch asks the user to keep `Pictures/Chromora` or grant Chromora persistent access to a chosen download folder through Android's system folder picker. Settings → Storage can change or reset the destination; custom-folder images are scanned only inside the user-selected folder.
+
+- Choosing the default download folder does not automatically request photo access. The optional Find existing images action in Storage requests access to discover existing shared images.
 - Navigation and Settings overview selection no longer flash a rectangular press ripple.
 - Standardized the Material small control shape to pill form across buttons, chips and text fields; rounded rating badges to match while preserving panel and wallpaper tile shapes.
 - Material 3 control audit confirmed pill shapes for buttons, chips and all text fields; navigation selection uses a spring-based expressive transition. Search now uses an inline placeholder inside its pill field.
 - M3 viewer, downloads and wallpaper application: detail viewer, metadata, pinch and pan, double-tap fit-height, MediaStore download, share and screen-ratio positioning preview with zoom and independent Home/Lock selection are implemented. The viewer shows a spectrum loading bar until the original is ready, with an error and retry when it cannot be loaded. WorkManager schedules downloads with retry and cancellation, and Downloads lists app-owned saved images and work. Offline fallback can show cached metadata, but requires a connection to obtain the original URL. Large-image memory behavior, actual wallpaper application, background transfer and notification device checks, and hands-on multitouch verification remain pending. M3 is not complete.
 - M4 authentication and sensitive-content controls: optional API-key verification, encrypted storage, recheck and removal are implemented. SFW is the default; NSFW requires a verified key. Sketchy and NSFW thumbnails use app-wide blur settings; unknown-rated thumbnails are blurred by default and have a **Blur unknown thumbnails** control. Unknown-rated remote images are hidden in the viewer; opening a local image reveals it and unknown downloads remain blocked. Purity badges and colored outlines are shared across Home, search results and Library and follow the global badge setting. Secure-window protection is applied. Image cache is cleared on key removal and attempted on rejection. Explicitly selected Sketchy and authenticated NSFW downloads are supported, with the key checked again before NSFW publication; real-account/device verification and full privacy, recents and accessibility checks remain pending. M4 is not complete.
-- Library no longer offers an in-app delete control; downloaded images remain manageable through the user's file manager. Its tiles use actual image dimensions for local-only downloads and slightly wider columns than Home.
+- Library no longer offers an in-app delete control; downloaded images remain manageable through the user's file manager. Its tiles use actual image dimensions for local-only downloads.
 - The wallpaper viewer ignores list purity filters after a wallpaper is opened; swipe neighbors stay navigable even when their ratings are excluded from Home/search results. From Library, the swipe sequence follows the active Library filter. Existing local downloads are opened from their saved URI and do not show a redundant Download action.
 - The unlocked icon picker displays names without internal numeric IDs. Spectrum uses a distinct indigo background; Cyberpunk uses neon circuitry and Aurora uses borealis sky artwork behind the C in the adaptive launcher icon, picker and in-app splash. Retro uses aged instant-photo paper texture; Android system splashes use matching solid background colors.
 - The offline Hapi cat animation appears beside the unlocked icon choices. Build-number taps provide short vibration feedback; the unlock celebration adds a longer vibration pattern alongside confetti.

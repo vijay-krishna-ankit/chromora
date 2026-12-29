@@ -61,6 +61,7 @@ import com.chromora.app.ChromoraLoadingBar
 import com.chromora.app.BottomPill
 import com.chromora.app.DockOrb
 import com.chromora.app.DockOrbAction
+import com.chromora.app.DiscoveryHint
 import com.chromora.app.rememberDockBackdrop
 import com.chromora.app.dockBackdropSource
 import com.chromora.app.DockBackdrop
@@ -137,7 +138,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     setWindowProtection: (Boolean) -> Unit,
     originBounds: Rect? = null, onPrepareClose: () -> Unit = {}, browseSensitiveVisible: Boolean = false,
     selectedTab: String = "Home", onNavigate: ((String) -> Unit)? = null,
-    model: ViewerViewModel = viewModel()) {
+    model: ViewerViewModel = viewModel(), fromLibrary: Boolean = false) {
     val modelState by model.state.collectAsStateWithLifecycle()
     val localOnly = id.startsWith("local:") && savedItemUri != null
     val state = if (localOnly) ViewerState(id = id, detail = items.firstOrNull { it.id == id }?.let { localViewerDetail(it) }) else modelState.takeIf { it.id == id } ?: ViewerState(id = id, loading = true)
@@ -184,8 +185,9 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var detailsExpanded by rememberSaveable(id) { mutableStateOf(false) }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
-    // Explicit purity filters shape lists only. Opening a wallpaper grants an intentional viewer view.
-    val imageVisible = detail != null && (displayPurity != Purity.UNKNOWN || savedUri != null) && (displayPurity != Purity.NSFW || allowNsfw)
+    val canViewNsfw = allowNsfw || fromLibrary
+    val ratingAllowed = displayPurity != Purity.NSFW || canViewNsfw
+    val imageVisible = detail != null && (displayPurity != Purity.UNKNOWN || savedUri != null) && ratingAllowed
     var fitHeight by rememberSaveable(id) { mutableStateOf(false) }
     var zoom by remember(id) { mutableFloatStateOf(1f) }
     var panX by remember(id) { mutableFloatStateOf(0f) }
@@ -283,7 +285,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                         scaleX = scale; scaleY = scale
                     }.background(Color.Black)) {
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
-                            ProtectedImageGate(purity = neighborPurity, allowed = neighborPurity != Purity.NSFW || allowNsfw, options = privacy, viewer = true, localFile = savedItemUris[neighbor.id] != null) {
+                            ProtectedImageGate(purity = neighborPurity, allowed = neighborPurity != Purity.NSFW || canViewNsfw, options = privacy, viewer = true, localFile = savedItemUris[neighbor.id] != null) {
                                 if (neighborImage != null) {
                                     val imageKey = ViewerImageKey(neighbor.id, neighborImage)
                                     val displayed = displayedImages.get(imageKey) ?: model.preparedImage(neighbor.id, neighborImage)?.asPainter(context)
@@ -408,7 +410,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                                 }
                             })
                         }, contentAlignment = Alignment.Center) {
-                        ProtectedImageGate(purity = displayPurity, allowed = displayPurity != Purity.NSFW || allowNsfw, options = privacy,
+                        ProtectedImageGate(purity = displayPurity, allowed = ratingAllowed, options = privacy,
                             viewer = true, localFile = savedUri != null) {
                         val viewerScale = remember(fitHeight, zoom) {
                             object : ContentScale {
@@ -440,7 +442,8 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                             }
                             DelayedViewerLoadingBar(loadingOriginal && displayed == null, animateViewer, Modifier.align(Alignment.Center), settings.selectedAppIcon)
                             if (originalFailed) Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Full-resolution image unavailable.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Text(if (savedUri != null) "Could not open the saved image." else "Full-resolution image unavailable. It may not be cached.",
+                                    color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { loadingOriginal = true; originalFailed = false; retryOriginal++ }) { Text("Retry") }
                             }
                         } else {
@@ -479,6 +482,12 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     }
                     val canDownload = safe && originalAvailable && savedUri == null && !state.downloading
                     val canApply = safe && originalAvailable && !state.downloading && !preparingApply
+                    if (controlsVisible && onNavigate != null && !detailsExpanded && applyUri == null) {
+                        DiscoveryHint("viewer_actions",
+                            "Tap options to like, download, set or share when available. Hold to download.",
+                            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 80.dp).zIndex(2f))
+                    }
                     if (controlsVisible && detailsExpanded) Box(Modifier.fillMaxSize().zIndex(1f)
                         .clickable(interactionSource = null, indication = null) { detailsExpanded = false })
                     AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopStart)

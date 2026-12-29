@@ -315,6 +315,20 @@ class BottomPillTest {
         rule.onNodeWithContentDescription("Set wallpaper").performClick()
         rule.runOnIdle { assertEquals(10, actionCount) }
     }
+    @Test fun libraryRefreshOrbActsDirectlyWithoutAnEmptyMenu() {
+        var refreshes = 0
+        rule.setContent {
+            BottomPill("Library", {}, {}, {}, motionEnabled = false,
+                orb = DockOrb("Refresh downloads", R.drawable.ic_refresh, { refreshes++ }, emptyList()))
+        }
+        rule.onNodeWithContentDescription("Refresh downloads").performClick()
+        rule.runOnIdle { assertEquals(1, refreshes) }
+        rule.onNodeWithContentDescription("Refresh downloads").performTouchInput { longClick() }
+        rule.onNodeWithContentDescription("Close actions").assertDoesNotExist()
+        rule.runOnIdle { refreshes = 0 }
+        rule.onNodeWithContentDescription("Refresh downloads").performClick()
+        rule.runOnIdle { assertEquals(1, refreshes) }
+    }
     @Test fun radialActionsRemainSeparateAndBackDismissesThem() {
         rule.setContent {
             Box(Modifier.fillMaxSize()) {
@@ -343,6 +357,22 @@ class BottomPillTest {
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Action 1").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithContentDescription("Action 1").assertDoesNotExist()
+    }
+    @Test fun twoRadialActionsRemainAboveTheDockOnEitherSide() {
+        var orbOnLeft by mutableStateOf(false)
+        rule.setContent {
+            RadialOrbMenu(listOf(DockOrbAction("Select items") {}, DockOrbAction("Refresh downloads") {}),
+                orbOnLeft = orbOnLeft, expanded = true, motionEnabled = false, onDismiss = {})
+        }
+        for (left in listOf(false, true)) {
+            rule.runOnIdle { orbOnLeft = left }
+            val select = rule.onNodeWithContentDescription("Select items").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            val refresh = rule.onNodeWithContentDescription("Refresh downloads").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            val dockTop = with(rule.density) { 104.dp.toPx() }
+            assertTrue(!select.overlaps(refresh))
+            assertTrue(select.bottom < dockTop && refresh.bottom < dockTop)
+            assertTrue(kotlin.math.abs(select.center.y - refresh.center.y) < 1f)
+        }
     }
     @Test fun radialPopupCentersOnAnchorAndStaysOnScreen() {
         val window = IntSize(1000, 1800)

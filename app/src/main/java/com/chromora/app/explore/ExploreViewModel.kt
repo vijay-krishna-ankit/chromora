@@ -99,7 +99,7 @@ class ExploreViewModel @Inject constructor(private val repository: WallhavenRepo
                 val cached = if (e is java.io.IOException && requestedQuery == null && requestedFilters.purityBits() == "100")
                     try { library.cachedHome(requestedFilters.toString()) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { emptyList() } else emptyList()
                 if (cached.isNotEmpty()) mutable.update { it.copy(items = cached, page = 1, lastPage = 1, refreshing = false, refreshFailed = false, offlineCached = true, error = null) }
-                else mutable.update { it.copy(refreshing = false, refreshFailed = true, offlineCached = it.items.isNotEmpty(), error = if (it.items.isEmpty()) friendlyError(e) else null) }
+                else mutable.update { it.copy(refreshing = false, refreshFailed = true, offlineCached = false, error = friendlyError(e)) }
               }
         }
     }
