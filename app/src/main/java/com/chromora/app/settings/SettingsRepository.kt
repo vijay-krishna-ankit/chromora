@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.preferencesDataStore
 import com.chromora.app.data.Filters
+import com.chromora.app.data.allCompositionGuides
 import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.catch
@@ -34,6 +35,7 @@ data class AppSettings(
     val blurSketchy: Boolean = true, val blurNsfw: Boolean = true, val blurUnknown: Boolean = true, val showPurityBadges: Boolean = true,
     val defaultFilters: Filters = Filters(), val filterPresets: List<FilterPreset> = emptyList(),
     val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
+    val wallpaperGuides: Set<String> = allCompositionGuides, val wallpaperGestureHint: Boolean = true,
     val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false, val appLockTimeoutMinutes: Int = 0,
     val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false,
     val dockOrbLeading: Boolean = false, val dockGlassStyle: String = "Glass", val dockFrost: Int = DEFAULT_DOCK_FROST, val dockRefraction: Int = 50, val dockTint: Int = DEFAULT_DOCK_TINT
@@ -74,6 +76,8 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val purityBadges = booleanPreferencesKey("purity_badges")
     private val preloadMode = stringPreferencesKey("preload_mode")
     private val experimentalRotation = booleanPreferencesKey("experimental_wallpaper_rotation")
+    private val wallpaperGuides = stringSetPreferencesKey("wallpaper_guides")
+    private val wallpaperGestureHint = booleanPreferencesKey("wallpaper_gesture_hint")
     private val iconPackUnlocked = booleanPreferencesKey("custom_icon_pack_unlocked")
     private val selectedAppIcon = intPreferencesKey("selected_app_icon")
     private val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
@@ -110,6 +114,8 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             filterPresets = decodeFilterPresets(p[filterPresets], gson),
             preloadMode = p[preloadMode]?.takeIf { it in preloadModes } ?: "Wi-Fi only",
             experimentalRotation = p[experimentalRotation] ?: false,
+            wallpaperGuides = p[wallpaperGuides]?.intersect(allCompositionGuides) ?: allCompositionGuides,
+            wallpaperGestureHint = p[wallpaperGestureHint] ?: true,
             iconPackUnlocked = p[iconPackUnlocked] ?: false,
             selectedAppIcon = p[selectedAppIcon]?.takeIf { it in appIconChoices } ?: 0,
             appLockEnabled = p[appLockEnabled] ?: false,
@@ -124,6 +130,14 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setPurityBadges(v: Boolean) { store.edit { it[purityBadges] = v } }
     suspend fun setPreloadMode(v: String) { require(v in preloadModes); store.edit { it[preloadMode] = v } }
     suspend fun setExperimentalRotation(v: Boolean) { store.edit { it[experimentalRotation] = v } }
+    suspend fun setWallpaperGuide(name: String, enabled: Boolean) {
+        require(name in allCompositionGuides)
+        store.edit { prefs ->
+            val selected = prefs[wallpaperGuides]?.intersect(allCompositionGuides) ?: allCompositionGuides
+            prefs[wallpaperGuides] = if (enabled) selected + name else selected - name
+        }
+    }
+    suspend fun setWallpaperGestureHint(v: Boolean) { store.edit { it[wallpaperGestureHint] = v } }
     suspend fun unlockIconPack() { store.edit { it[iconPackUnlocked] = true } }
     suspend fun setSelectedAppIcon(v: Int) { require(v in appIconChoices); store.edit { it[selectedAppIcon] = v } }
     suspend fun setAppLockEnabled(v: Boolean) { store.edit { it[appLockEnabled] = v } }

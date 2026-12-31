@@ -26,6 +26,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -67,7 +68,9 @@ import com.chromora.app.dockBackdropSource
 import com.chromora.app.DockBackdrop
 import com.chromora.app.LiquidDockBackdrop
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -136,7 +139,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     localRatingOverrides: Map<String, Purity> = emptyMap(),
     onReviewRating: (() -> Unit)? = null,
     setWindowProtection: (Boolean) -> Unit,
-    originBounds: Rect? = null, onPrepareClose: () -> Unit = {}, browseSensitiveVisible: Boolean = false,
+    originBounds: Rect? = null, onPrepareClose: () -> Unit = {}, onDismissDragChange: (Boolean) -> Unit = {}, browseSensitiveVisible: Boolean = false,
     selectedTab: String = "Home", onNavigate: ((String) -> Unit)? = null,
     model: ViewerViewModel = viewModel(), fromLibrary: Boolean = false) {
     val modelState by model.state.collectAsStateWithLifecycle()
@@ -193,30 +196,49 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     var panX by remember(id) { mutableFloatStateOf(0f) }
     var panY by remember(id) { mutableFloatStateOf(0f) }
     var fitAnimation by remember(id) { mutableStateOf<Job?>(null) }
+    var panFling by remember(id) { mutableStateOf<Job?>(null) }
     var fitTarget by remember(id) { mutableStateOf(fitHeight) }
-    DisposableEffect(id) { onDispose { fitAnimation?.cancel() } }
+    DisposableEffect(id) { onDispose { fitAnimation?.cancel(); panFling?.cancel() } }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var viewerWidth by remember { mutableIntStateOf(0) }
     var dragDirection by remember(id) { mutableIntStateOf(0) }
     var navigating by remember(id) { mutableStateOf(false) }
     val dragOffset = remember(id) { mutableFloatStateOf(0f) }
+    val dismissOffset = remember(id) { mutableFloatStateOf(0f) }
+    var dismissReset by remember(id) { mutableStateOf<Job?>(null) }
     val slideScope = rememberCoroutineScope()
     val animateViewer = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled()
+    val panDecay = rememberSplineBasedDecay<Float>()
     val openingId = remember { id }
     var openingViewport by remember { mutableStateOf(IntSize.Zero) }
     var currentViewport by remember { mutableStateOf(IntSize.Zero) }
     val entryProgress = remember { Animatable(if (animateViewer && originBounds != null) 0f else 1f) }
+    val exitProgress = remember { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
+    fun resetDismissDrag() {
+        dismissReset?.cancel()
+        if (!animateViewer) { dismissOffset.floatValue = 0f; onDismissDragChange(false) }
+        else dismissReset = slideScope.launch {
+            Animatable(dismissOffset.floatValue).animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 650f)) { dismissOffset.floatValue = value }
+            onDismissDragChange(false)
+        }
+    }
     LaunchedEffect(animateViewer) {
         if (animateViewer && originBounds != null) entryProgress.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
         else entryProgress.snapTo(1f)
     }
     fun closeViewer() {
         if (closing) return
-        if (!animateViewer || originBounds == null || id != openingId || openingViewport != currentViewport) { onClose(); return }
+        panFling?.cancel()
+        dismissReset?.cancel()
         closing = true
+        if (!animateViewer) { onClose(); return }
         onPrepareClose()
-        slideScope.launch { entryProgress.animateTo(0f, tween(260, easing = FastOutSlowInEasing)); onClose() }
+        if (originBounds != null && id == openingId && openingViewport == currentViewport) {
+            slideScope.launch { entryProgress.animateTo(0f, tween(260, easing = FastOutSlowInEasing)); onClose() }
+        } else {
+            slideScope.launch { exitProgress.animateTo(1f, tween(220, easing = FastOutSlowInEasing)); onClose() }
+        }
     }
     fun settleSwipe() {
         if (navigating) return
@@ -235,6 +257,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     } ?: PanLimits(0f, 0f)
     val limits = limitsFor(zoom)
     LaunchedEffect(limits, fitHeight) {
+        panFling?.cancel()
         panX = panX.coerceIn(-limits.x, limits.x)
         panY = panY.coerceIn(-limits.y, limits.y)
     }
@@ -243,22 +266,123 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
     val neighbor = items.getOrNull(index + dragDirection).takeIf { dragDirection != 0 }
     val neighborDetail = neighbor?.let { model.cachedDetail(it.id) }
     val sensitiveNeighbor = neighbor != null && (neighbor.purity != Purity.SFW || (neighborDetail != null && neighborDetail.wallpaper.purity != Purity.SFW))
+    val showViewerControls = controlsVisible && dismissOffset.floatValue <= 0f && !closing
     SideEffect { setWindowProtection(viewerNeedsWindowProtection(detail != null, displayPurity, sensitiveNeighbor, browseSensitiveVisible)) }
+    Box(Modifier.fillMaxSize().testTag("viewer-gesture-input").background(Color.Black.copy(alpha = viewerBackdropAlpha(dismissOffset.floatValue, currentViewport.height, if (closing && originBounds != null && id == openingId && openingViewport == currentViewport) entryProgress.value else 1f, exitProgress.value)))
+                        .pointerInput(id, index, state.downloading, preparingApply, items.size, previewSize, imageWidth, imageHeight, animateViewer, imageVisible, detailsExpanded, applyUri) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (detail == null || !imageVisible || detailsExpanded || applyUri != null) return@awaitEachGesture
+                                panFling?.cancel()
+                                dismissReset?.cancel()
+                                dismissOffset.floatValue = 0f
+                                val velocity = VelocityTracker()
+                                velocity.addPosition(down.uptimeMillis, down.position)
+                                var swipe = 0f
+                                var verticalSwipe = 0f
+                                var gestureAxis = 0 // 1 = horizontal, 2 = vertical
+                                var multiTouch = false
+                                var panning = false
+                                var gestureFinished = false
+                                var revealedBrowse = false
+                                try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    event.changes.firstOrNull { it.id == down.id }?.let { velocity.addPosition(it.uptimeMillis, it.position) }
+                                    val pressed = event.changes.count { it.pressed }
+                                    if (pressed >= 2) multiTouch = true
+                                    val movement = event.calculatePan()
+                                    val effectiveScale = zoom * if (fitHeight) heightFitRatio(previewSize.width, previewSize.height, imageWidth, imageHeight) else 1f
+                                    if (multiTouch || effectiveScale > 1.001f) {
+                                        if (dismissOffset.floatValue != 0f) { dismissOffset.floatValue = 0f; onDismissDragChange(false); revealedBrowse = false }
+                                        if (!multiTouch && movement != androidx.compose.ui.geometry.Offset.Zero) panning = true
+                                        if (fitAnimation?.isActive == true && (pressed >= 2 || movement != androidx.compose.ui.geometry.Offset.Zero)) {
+                                            fitAnimation?.cancel()
+                                            fitAnimation = null
+                                            fitTarget = fitHeight
+                                        }
+                                        if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
+                                        val fitRatio = heightFitRatio(previewSize.width, previewSize.height, imageWidth, imageHeight)
+                                        val oldScale = zoom * if (fitHeight) fitRatio else 1f
+                                        val zoomChange = if (pressed >= 2) event.calculateZoom() else 1f
+                                        val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, imageWidth, imageHeight, false)
+                                        val newScale = (oldScale * zoomChange).coerceIn(1f, maxScale)
+                                        if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) { fitHeight = false; fitTarget = false }
+                                        val updatedZoom = newScale / if (fitHeight) fitRatio else 1f
+                                        zoom = updatedZoom
+                                        val bounds = limitsFor(updatedZoom)
+                                        val centroid = event.calculateCentroid(useCurrent = false)
+                                        val scaleChange = newScale / oldScale
+                                        if (centroid.isSpecified) {
+                                            panX = anchoredPan(panX, centroid.x, previewSize.width / 2f, movement.x, scaleChange, bounds.x)
+                                            panY = anchoredPan(panY, centroid.y, previewSize.height / 2f, movement.y, scaleChange, bounds.y)
+                                        }
+                                    } else if (!navigating && !closing && !state.downloading && !preparingApply && viewerWidth > 0) {
+                                        swipe += movement.x
+                                        verticalSwipe += movement.y
+                                        if (gestureAxis == 0 && maxOf(abs(swipe), abs(verticalSwipe)) > viewConfiguration.touchSlop) {
+                                            gestureAxis = if (abs(swipe) > abs(verticalSwipe)) 1 else 2
+                                        }
+                                        if (gestureAxis == 1) {
+                                            val adjusted = swipe - kotlin.math.sign(swipe) * viewConfiguration.touchSlop
+                                            val lower = if (index >= 0 && index < items.lastIndex) -viewerWidth.toFloat() else 0f
+                                            val upper = if (index > 0) viewerWidth.toFloat() else 0f
+                                            dragOffset.floatValue = adjusted.coerceIn(lower, upper)
+                                            dragDirection = when { dragOffset.floatValue < 0f -> 1; dragOffset.floatValue > 0f -> -1; else -> 0 }
+                                        } else if (gestureAxis == 2) {
+                                            dismissOffset.floatValue = (verticalSwipe - viewConfiguration.touchSlop).coerceAtLeast(0f)
+                                            if (dismissOffset.floatValue > 0f && !revealedBrowse) { revealedBrowse = true; onDismissDragChange(true) }
+                                        }
+                                    }
+                                    if (movement != androidx.compose.ui.geometry.Offset.Zero || pressed >= 2) event.changes.forEach { if (it.pressed) it.consume() }
+                                } while (event.changes.any { it.pressed })
+                                if (!multiTouch && gestureAxis == 2 && verticalSwipe > viewConfiguration.touchSlop) {
+                                    haptics.click(); closeViewer()
+                                } else if (gestureAxis == 2) resetDismissDrag()
+                                else if (!multiTouch && dragOffset.floatValue != 0f) settleSwipe()
+                                else if (!multiTouch && panning && animateViewer) {
+                                    val speed = velocity.calculateVelocity()
+                                    val bounds = limitsFor(zoom)
+                                    panFling = slideScope.launch {
+                                        launch {
+                                            val animation = Animatable(panX)
+                                            animation.updateBounds(-bounds.x, bounds.x)
+                                            animation.animateDecay(speed.x, panDecay) { panX = value }
+                                        }
+                                        launch {
+                                            val animation = Animatable(panY)
+                                            animation.updateBounds(-bounds.y, bounds.y)
+                                            animation.animateDecay(speed.y, panDecay) { panY = value }
+                                        }
+                                    }
+                                }
+                                gestureFinished = true
+                                } finally {
+                                    if (!gestureFinished && !closing) { dismissOffset.floatValue = 0f; onDismissDragChange(false) }
+                                }
+                            }
+                        }) {
     Surface(Modifier.fillMaxSize().onSizeChanged {
         currentViewport = it
         if (openingViewport == IntSize.Zero) openingViewport = it
     }.graphicsLayer {
+        alpha = 1f - exitProgress.value
+        val returnFraction = if (closing && originBounds != null && id == openingId && openingViewport == currentViewport) entryProgress.value else 1f
+        val dragScale = 1f - (1f - viewerDragScale(dismissOffset.floatValue, currentViewport.height)) * returnFraction
+        scaleX = dragScale
+        scaleY = dragScale
+        translationY = dismissOffset.floatValue * returnFraction + size.height * 0.12f * exitProgress.value
         val origin = originBounds
         if (origin != null && size.width > 0f && size.height > 0f && id == openingId && openingViewport == currentViewport) {
             val fraction = if (animateViewer) entryProgress.value else 1f
-            scaleX = (origin.width / size.width).coerceIn(0.01f, 1f) * (1f - fraction) + fraction
-            scaleY = (origin.height / size.height).coerceIn(0.01f, 1f) * (1f - fraction) + fraction
+            scaleX *= (origin.width / size.width).coerceIn(0.01f, 1f) * (1f - fraction) + fraction
+            scaleY *= (origin.height / size.height).coerceIn(0.01f, 1f) * (1f - fraction) + fraction
             translationX = (origin.center.x - size.width / 2f) * (1f - fraction)
-            translationY = (origin.center.y - size.height / 2f) * (1f - fraction)
+            translationY += (origin.center.y - size.height / 2f) * (1f - fraction)
         }
-    }, color = Color.Black, contentColor = Color.White) {
+    }.testTag("viewer-dragged-image"), color = Color.Transparent, contentColor = Color.White) {
             Box(Modifier.fillMaxSize()) {
-                AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(2f),
+                AnimatedVisibility(visible = showViewerControls, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(2f),
                     enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
@@ -319,7 +443,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     val distance = if (viewerWidth > 0) (kotlin.math.abs(dragOffset.floatValue) / viewerWidth).coerceIn(0f, 1f) else 0f
                     val scale = if (animateViewer) 1f - 0.035f * distance else 1f
                     scaleX = scale; scaleY = scale
-                }.background(Color.Black)) {
+                }) {
                 if (detail == null && state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DelayedViewerLoadingBar(true, animateViewer, iconTheme = settings.selectedAppIcon) }
                 } else if (detail == null && state.error != null) {
@@ -329,55 +453,10 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 } else if (detail != null) {
                     val original = trustedOriginalUrl(detail.originalUrl)
                     val imageSource: Any? = savedUri ?: original
-                    Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { previewSize = it }
-                        .pointerInput(id, index, state.downloading, preparingApply, items.size, previewSize, imageWidth, imageHeight) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                var swipe = 0f
-                                var multiTouch = false
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val pressed = event.changes.count { it.pressed }
-                                    if (pressed >= 2) multiTouch = true
-                                    val movement = event.calculatePan()
-                                    if (multiTouch || fitHeight || zoom > 1.001f) {
-                                        if (fitAnimation?.isActive == true && (pressed >= 2 || movement != androidx.compose.ui.geometry.Offset.Zero)) {
-                                            fitAnimation?.cancel()
-                                            fitAnimation = null
-                                            fitTarget = fitHeight
-                                        }
-                                        if (multiTouch && dragOffset.floatValue != 0f) { dragOffset.floatValue = 0f; dragDirection = 0 }
-                                        val fitRatio = heightFitRatio(previewSize.width, previewSize.height, imageWidth, imageHeight)
-                                        val oldScale = zoom * if (fitHeight) fitRatio else 1f
-                                        val zoomChange = if (pressed >= 2) event.calculateZoom() else 1f
-                                        val maxScale = viewerMaxZoom(previewSize.width, previewSize.height, imageWidth, imageHeight, false)
-                                        val newScale = (oldScale * zoomChange).coerceIn(1f, maxScale)
-                                        if (fitHeight && zoomChange < 1f && newScale < fitRatio + 0.0001f) { fitHeight = false; fitTarget = false }
-                                        val updatedZoom = newScale / if (fitHeight) fitRatio else 1f
-                                        zoom = updatedZoom
-                                        val bounds = limitsFor(updatedZoom)
-                                        val centroid = event.calculateCentroid(useCurrent = false)
-                                        val scaleChange = newScale / oldScale
-                                        if (centroid.isSpecified) {
-                                            panX = anchoredPan(panX, centroid.x, previewSize.width / 2f, movement.x, scaleChange, bounds.x)
-                                            panY = anchoredPan(panY, centroid.y, previewSize.height / 2f, movement.y, scaleChange, bounds.y)
-                                        }
-                                    } else if (!navigating && !state.downloading && !preparingApply && viewerWidth > 0) {
-                                        swipe += movement.x
-                                        if (abs(swipe) > viewConfiguration.touchSlop) {
-                                            val adjusted = swipe - kotlin.math.sign(swipe) * viewConfiguration.touchSlop
-                                            val lower = if (index >= 0 && index < items.lastIndex) -viewerWidth.toFloat() else 0f
-                                            val upper = if (index > 0) viewerWidth.toFloat() else 0f
-                                            dragOffset.floatValue = adjusted.coerceIn(lower, upper)
-                                            dragDirection = when { dragOffset.floatValue < 0f -> 1; dragOffset.floatValue > 0f -> -1; else -> 0 }
-                                        }
-                                    }
-                                    if (movement != androidx.compose.ui.geometry.Offset.Zero || pressed >= 2) event.changes.forEach { if (it.pressed) it.consume() }
-                                } while (event.changes.any { it.pressed })
-                                if (!multiTouch && dragOffset.floatValue != 0f) settleSwipe()
-                            }
-                        }.pointerInput(id, imageVisible, imageWidth, imageHeight, previewSize, animateViewer) {
+                    Box(Modifier.fillMaxSize().testTag("viewer-image-gesture").onSizeChanged { previewSize = it }
+                        .pointerInput(id, imageVisible, imageWidth, imageHeight, previewSize, animateViewer) {
                             detectTapGestures(onTap = { controlsVisible = !controlsVisible }, onDoubleTap = { tap ->
+                                panFling?.cancel()
                                 if (imageVisible) {
                                     val wasAnimating = fitAnimation?.isActive == true
                                     val nextFitHeight = if (wasAnimating) !fitTarget else !fitHeight
@@ -482,15 +561,15 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                     }
                     val canDownload = safe && originalAvailable && savedUri == null && !state.downloading
                     val canApply = safe && originalAvailable && !state.downloading && !preparingApply
-                    if (controlsVisible && onNavigate != null && !detailsExpanded && applyUri == null) {
+                    if (showViewerControls && onNavigate != null && !detailsExpanded && applyUri == null) {
                         DiscoveryHint("viewer_actions",
-                            "Tap options to like, download, set or share when available. Hold to download.",
+                            "Tap options to like, download, set or share when available.",
                             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                                 .padding(start = 16.dp, end = 16.dp, bottom = 80.dp).zIndex(2f))
                     }
-                    if (controlsVisible && detailsExpanded) Box(Modifier.fillMaxSize().zIndex(1f)
+                    if (showViewerControls && detailsExpanded) Box(Modifier.fillMaxSize().zIndex(1f)
                         .clickable(interactionSource = null, indication = null) { detailsExpanded = false })
-                    AnimatedVisibility(visible = controlsVisible, modifier = Modifier.align(Alignment.TopStart)
+                    AnimatedVisibility(visible = showViewerControls, modifier = Modifier.align(Alignment.TopStart)
                         .statusBarsPadding().padding(start = 16.dp, top = 8.dp).zIndex(2f),
                         enter = if (animateViewer) fadeIn() else EnterTransition.None,
                         exit = if (animateViewer) fadeOut() else ExitTransition.None) {
@@ -499,22 +578,21 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                             safe = safe, originalAvailable = originalAvailable, downloaded = savedItemUri != null, favoriteError = favoriteError, animate = animateViewer, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction, backdrop = dockBackdrop,
                             onTagSearch = onTagSearch, onRetry = model::retry)
                     }
-                    if (onNavigate != null) AnimatedVisibility(visible = controlsVisible,
+                    if (onNavigate != null) AnimatedVisibility(visible = showViewerControls,
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
                         enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                         BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
                             onSettings = { onNavigate("Settings") }, motionEnabled = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), orbLeading = settings.dockOrbLeading, backdrop = dockBackdrop, glassStyle = settings.dockGlassStyle, frost = settings.dockFrost, refraction = settings.dockRefraction, tint = settings.dockTint,
-                            orb = DockOrb("Wallpaper options", R.drawable.ic_filters, {}, listOf(
+                            orb = DockOrb("Wallpaper options", R.drawable.ic_wallpaper_actions, {}, listOf(
                                 DockOrbAction(if (localOnly) "Likes unavailable for this local file" else if (isFavorite) "Remove from local favorites" else "Add to local favorites", if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border, enabled = !localOnly) { onToggleFavorite(detail.wallpaper) },
                                 DockOrbAction(if (savedUri != null) "Wallpaper downloaded" else "Download wallpaper", R.drawable.ic_download, enabled = canDownload, onClick = download),
                                 DockOrbAction("Set wallpaper", R.drawable.ic_wallpaper, enabled = canApply, onClick = apply),
                                 DockOrbAction(if (savedUri != null) "Share image" else "Share wallpaper link", R.drawable.ic_share, enabled = if (savedUri != null) safe else wallpaperShareLink(id) != null) { if (savedUri != null) { try { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(context.contentResolver.getType(savedUri) ?: "image/*").putExtra(Intent.EXTRA_STREAM, savedUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share image")) } catch (_: Exception) { model.message("Could not share this image.") } } else share() }),
-                                opensMenuOnTap = true, longPressLabel = if (canDownload) "Download wallpaper" else "Download unavailable",
-                                onLongPress = { if (canDownload) download() }))
+                                opensMenuOnTap = true))
                     }
                 }
                 if (onNavigate != null && (detail == null || !imageVisible)) {
-                    AnimatedVisibility(visible = controlsVisible,
+                    AnimatedVisibility(visible = showViewerControls,
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).zIndex(2f),
                         enter = if (animateViewer) fadeIn() else EnterTransition.None, exit = if (animateViewer) fadeOut() else ExitTransition.None) {
                         BottomPill(selected = selectedTab, onHome = { onNavigate("Home") }, onLibrary = { onNavigate("Library") },
@@ -523,6 +601,7 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
                 }
             }
     }
+    }
     val selectedApplyUri = applyUri
     if (selectedApplyUri != null && detail != null && imageVisible) WallpaperApplyDialog(uri = selectedApplyUri,
         sensitive = displayPurity != Purity.SFW, onClose = { applyUri = null }, onApplied = { model.message("Wallpaper applied.") },
@@ -530,6 +609,14 @@ fun WallpaperViewer(id: String, items: List<Wallpaper>, settings: AppSettings, a
 }
 
 internal fun wallpaperShareLink(id: String): String? = id.takeIf { it.matches(Regex("[a-zA-Z0-9]{6}")) }?.let { "https://wallhaven.cc/w/$it" }
+
+internal fun viewerBackdropAlpha(drag: Float, height: Int, returnFraction: Float, exitFraction: Float): Float {
+    val dragFraction = if (height > 0) (drag / (height * 0.6f)).coerceIn(0f, 1f) else 0f
+    return ((1f - 0.85f * dragFraction) * returnFraction * (1f - exitFraction)).coerceIn(0f, 1f)
+}
+
+internal fun viewerDragScale(drag: Float, height: Int): Float =
+    if (height > 0) 1f - 0.18f * (drag / (height * 0.35f)).coerceIn(0f, 1f) else 1f
 
 @Composable
 internal fun DelayedViewerLoadingBar(loading: Boolean, animate: Boolean, modifier: Modifier = Modifier, iconTheme: Int = 1) {

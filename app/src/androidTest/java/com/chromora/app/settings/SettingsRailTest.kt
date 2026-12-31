@@ -16,6 +16,14 @@ import org.junit.Test
 
 class SettingsCategoryOverviewTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @Test fun appLockTimeoutUsesSelectionSheetAndSavesChoice() {
+        var minutes by mutableIntStateOf(0)
+        rule.setContent { MaterialTheme { AppLockTimeoutPicker(minutes, false) { minutes = it } } }
+        rule.onNodeWithContentDescription("Lock after leaving: Immediately").performClick()
+        rule.onNodeWithText("2 minutes").performClick()
+        rule.onNodeWithContentDescription("Lock after leaving: 2 minutes").assertExists()
+        rule.runOnIdle { assertEquals(2, minutes) }
+    }
     @Test fun categoryHeaderKeepsTitleAndBackNavigation() {
         var section by mutableStateOf(SettingsSection.ACCOUNT)
         rule.setContent { MaterialTheme { SettingsPageHeader(section) { section = SettingsSection.OVERVIEW } } }
@@ -52,19 +60,34 @@ class SettingsCategoryOverviewTest {
         rule.runOnIdle { state = AccountState(stored = true, verificationError = true) }
         rule.onNodeWithText("Key needs attention").assertIsDisplayed()
     }
-    @Test fun aboutVersionStillAcceptsUnlockTaps() {
+    @Test fun catAndVersionHaveSeparateTapActions() {
         var taps = 0
-        rule.setContent { MaterialTheme { AboutIdentity(0, false) { taps++ } } }
-        rule.onNodeWithContentDescription("Version ${com.chromora.app.BuildConfig.VERSION_NAME}, build ${com.chromora.app.BuildConfig.VERSION_CODE}").performClick()
+        var messages = 0
+        rule.setContent { MaterialTheme { androidx.compose.foundation.layout.Column {
+            AboutIdentity(0) { messages++ }
+            UnlockCat(animate = false) { taps++ }
+        } } }
+        val version = rule.onNodeWithText("Version ${com.chromora.app.BuildConfig.VERSION_NAME} · Build ${com.chromora.app.BuildConfig.VERSION_CODE}")
+        repeat(6) { version.performClick() }
+        rule.runOnIdle { assertEquals(0, messages); assertEquals(0, taps) }
+        version.performClick()
+        rule.runOnIdle { assertEquals(1, messages); assertEquals(0, taps) }
+        rule.onNodeWithContentDescription("Sleeping cat").performClick()
         rule.runOnIdle { assertEquals(1, taps) }
     }
-    @Test fun experimentalRotationToggleKeepsItsBehavior() {
-        var enabled by mutableStateOf(false)
-        rule.setContent { MaterialTheme { ExperimentalRotationSettings(enabled) { enabled = it } } }
+    @Test fun wallpaperSetterSettingsControlRotationAndGuides() {
+        var settings by mutableStateOf(AppSettings())
+        rule.setContent { MaterialTheme { androidx.compose.foundation.layout.Column {
+            WallpaperSetterSettings(settings, { settings = settings.copy(experimentalRotation = it) },
+                { name, selected -> settings = settings.copy(wallpaperGuides = if (selected) settings.wallpaperGuides + name else settings.wallpaperGuides - name) },
+                { settings = settings.copy(wallpaperGestureHint = it) })
+        } } }
         rule.onNodeWithText("Rotate while positioning").assertIsDisplayed()
-        rule.onNode(hasSetTextAction()).assertDoesNotExist()
-        rule.onNodeWithContentDescription("Free rotate wallpaper preview").assertIsOff().performClick().assertIsOn()
-        rule.runOnIdle { assertEquals(true, enabled) }
+        rule.onNodeWithContentDescription("Free rotate").assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithText("Choose guides (11 selected)").performClick()
+        rule.onNodeWithText("Rule of thirds").performClick()
+        rule.onNodeWithText("Done").performClick()
+        rule.runOnIdle { assertEquals(false, "THIRDS" in settings.wallpaperGuides) }
     }    @Test fun thumbnailPreviewTracksPrivacySettings() {
         var settings by mutableStateOf(AppSettings())
         rule.setContent { MaterialTheme { ThumbnailPrivacyPreview(settings) } }

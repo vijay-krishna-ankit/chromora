@@ -51,6 +51,7 @@ import com.chromora.app.dockBackdropSource
 import com.chromora.app.dockGlassStyle
 import com.chromora.app.rememberDockBackdrop
 import com.chromora.app.settings.AppSettings
+import com.chromora.app.data.CompositionGuide
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -143,13 +144,6 @@ private data class ImageInfo(val rawWidth: Int, val rawHeight: Int, val orientat
     val height get() = if (orientationSwapsDimensions(orientation)) rawWidth else rawHeight
 }
 
-private enum class CompositionGuide(val label: String) {
-    THIRDS("Rule of thirds"), SQUARE("Square grid"), DIAGONAL("Diagonal + square"),
-    GOLDEN("Golden ratio"), CENTER("Center cross"), FOUR_BY_FOUR("4 × 4 grid"),
-    FIVE_BY_FIVE("5 × 5 grid"), DIAGONALS("Diagonal cross"), CIRCLES("Center circles"), SPIRAL("Golden spiral"),
-    MARGINS("10% margins"), OFF("Off")
-}
-
 @Composable
 fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onApplied: () -> Unit, enableRotation: Boolean = false, dockSettings: AppSettings = AppSettings()) {
     val context = LocalContext.current
@@ -173,7 +167,9 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
     var lock by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var guide by remember { mutableStateOf(CompositionGuide.THIRDS) }
+    val availableGuides = CompositionGuide.entries.filter { it == CompositionGuide.OFF || it.name in dockSettings.wallpaperGuides }
+    var guide by remember { mutableStateOf(availableGuides.first()) }
+    LaunchedEffect(availableGuides) { if (guide !in availableGuides) guide = availableGuides.first() }
     var guideMenuOpen by remember { mutableStateOf(false) }
     var controlsVisible by remember(uri) { mutableStateOf(true) }
     var destinationStep by remember(uri) { mutableStateOf(false) }
@@ -326,7 +322,7 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
                     Text("Editing $rotationTarget rotation: ${rotation.roundToInt()}° · twist to rotate", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
                 }
             }
-            if (controlsVisible && !destinationStep && showGestureHint && rotationTarget == null) {
+            if (controlsVisible && !destinationStep && showGestureHint && dockSettings.wallpaperGestureHint && rotationTarget == null) {
                 WallpaperControlSurface(dockSettings, backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp, start = 16.dp, end = 16.dp)) {
                     Text(if (enableRotation) "Drag to position · pinch to zoom · twist to rotate" else "Drag to position · pinch to zoom",
                         Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = wallpaperLabelStyle(MaterialTheme.typography.labelMedium))
@@ -441,7 +437,7 @@ fun WallpaperApplyDialog(uri: Uri, sensitive: Boolean, onClose: () -> Unit, onAp
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
                         Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-                            CompositionGuide.entries.forEach { option ->
+                            availableGuides.forEach { option ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                         .background(if (guide == option) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
