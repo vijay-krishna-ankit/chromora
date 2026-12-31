@@ -193,6 +193,9 @@ private val LexendTypography = Typography().let { base ->
     )
 }
 
+internal fun appLockTimeoutExpired(leftAt: Long, now: Long, minutes: Int): Boolean =
+    now < leftAt || now - leftAt >= minutes * 60_000L
+
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     private val pendingDeepLink = mutableStateOf<String?>(null)
@@ -202,6 +205,8 @@ class MainActivity : FragmentActivity() {
     private val showingRecentsCover = mutableStateOf(false)
     private var authPromptActive = false
     private var needsUnlockOnResume = false
+    private var appLockTimeoutMinutes = 0
+    private var leftAtElapsedMillis: Long? = null
     private var contentRequiresSecureWindow = false
     private var pendingSecureClear: Runnable? = null
     private var recentsCoverReady = false
@@ -269,6 +274,7 @@ class MainActivity : FragmentActivity() {
                     appLockEnabledState.value = enabled
                     appUnlockedState.value = true
                     needsUnlockOnResume = false
+                    leftAtElapsedMillis = null
                     updateAppLockPrivacy()
                 } else Toast.makeText(this, "Could not save the app lock setting.", Toast.LENGTH_LONG).show()
             }
@@ -324,23 +330,16 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         if (appLockEnabledState.value) {
-            recentsCoverReady = false
-            showingRecentsCover.value = false
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            if (needsUnlockOnResume && !authPromptActive) {
-                needsUnlockOnResume = false
-                window.decorView.post { authenticateToUnlock() }
-            }
         }
     }
 
     private fun coverBeforeLeaving() {
         if (!appLockEnabledState.value || authPromptActive) return
+        if (leftAtElapsedMillis == null) leftAtElapsedMillis = android.os.SystemClock.elapsedRealtime()
         if (!showingRecentsCover.value) {
             recentsCoverReady = false
         }
-        appUnlockedState.value = false
-        needsUnlockOnResume = true
         showingRecentsCover.value = true
         if (!recentsCoverReady) updateAppLockPrivacy()
     }
@@ -355,12 +354,24 @@ class MainActivity : FragmentActivity() {
         super.onPause()
     }
 
-    override fun onStop() {
-        if (appLockEnabledState.value && !authPromptActive) {
-            appUnlockedState.value = false
-            needsUnlockOnResume = true
+    override fun onResume() {
+        super.onResume()
+        val leftAt = leftAtElapsedMillis
+        if (appLockEnabledState.value && !authPromptActive && leftAt != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (appLockTimeoutExpired(leftAt, android.os.SystemClock.elapsedRealtime(), appLockTimeoutMinutes)) {
+                appUnlockedState.value = false
+                needsUnlockOnResume = true
+            }
+            leftAtElapsedMillis = null
+            recentsCoverReady = false
+            showingRecentsCover.value = false
+            updateAppLockPrivacy()
+            if (needsUnlockOnResume) {
+                needsUnlockOnResume = false
+                window.decorView.post { authenticateToUnlock() }
+            }
         }
-        super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -378,6 +389,7 @@ class MainActivity : FragmentActivity() {
             }
             val settingsModel: SettingsViewModel = viewModel()
             val settings by settingsModel.settings.collectAsStateWithLifecycle()
+            SideEffect { appLockTimeoutMinutes = settings.appLockTimeoutMinutes }
             val initialSettings by settingsModel.initialSettings.collectAsStateWithLifecycle()
             val huePreview by settingsModel.huePreview.collectAsStateWithLifecycle()
             val gradientPreview by settingsModel.gradientPreview.collectAsStateWithLifecycle()
@@ -412,7 +424,7 @@ class MainActivity : FragmentActivity() {
                 }) {
                 if (!appLockSettingInitialized.value) {
                     ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
-                } else if (appLockEnabledState.value && !appUnlockedState.value) {
+                } else if (appLockEnabledState.value && (!appUnlockedState.value || showingRecentsCover.value)) {
                     AppLockScreen(deviceHasSecureLock(), onUnlock = ::authenticateToUnlock, onSetupLock = ::openDeviceLockSettings)
                 } else if (showSplash) ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
                 else ExploreScreen(displaySettings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
@@ -561,6 +573,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     var settingsSection by rememberSaveable { mutableStateOf(SettingsSection.OVERVIEW) }
     var settingsDefaultsAtOpen by remember { mutableStateOf(settings.defaultFilters) }
     var settingsDefaultsChanged by remember { mutableStateOf(false) }
+    var applyDefaultsAfterSearch by rememberSaveable { mutableStateOf(false) }
     var libraryFilter by rememberSaveable { mutableStateOf("Both") }
     LaunchedEffect(libraryFilter) { if (libraryFilter !in listOf("Both", "Liked", "Downloaded")) libraryFilter = "Both" }
     val privacy = PrivacyOptions(settings.blurSketchy, settings.blurNsfw, settings.blurUnknown)
@@ -602,14 +615,23 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     fun leaveSettings() {
         val shouldApplyChangedDefaults = settingsDefaultsChanged || settings.defaultFilters != settingsDefaultsAtOpen
         settingsOpen = false
-        if (shouldApplyChangedDefaults) model.explore()
+        if (shouldApplyChangedDefaults) {
+            if (state.queryActive) applyDefaultsAfterSearch = true
+            else { applyDefaultsAfterSearch = false; model.explore() }
+        }
+    }
+    fun clearActiveSearch() {
+        if (applyDefaultsAfterSearch) {
+            applyDefaultsAfterSearch = false
+            model.clearSearchDraft()
+            model.explore()
+        } else model.clearSearch()
     }
     fun switchPageFromSwipe(tab: String) {
         when (tab) {
             "Home" -> {
                 val returningFromSettings = settingsOpen
                 savedOpen = false; searchOpen = false
-                if (state.queryActive) model.clearSearch()
                 if (returningFromSettings) leaveSettings() else settingsOpen = false
             }
             "Library" -> {
@@ -622,7 +644,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     BackHandler(enabled = (savedOpen || settingsOpen || (!searchOpen && state.queryActive)) && viewerId == null) {
         if (settingsOpen) leaveSettings()
         else if (savedOpen) savedOpen = false
-        else if (state.queryActive) model.clearSearch()
+        else if (state.queryActive) clearActiveSearch()
     }
     val gridState = rememberLazyStaggeredGridState()
     val scrollScope = rememberCoroutineScope()
@@ -761,7 +783,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     onFindExistingDownloads = ::requestExistingImages)
             } else if (searchOpen) {
                 SearchPanel(model, allowNsfw = account.connected, settingsModel = settingsModel, preset = searchPreset, initialFilterSection = searchFilterSection, filterRequest = searchFilterRequest, focusRequester = searchFocusRequester,
-                    onClose = { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
+                    onClose = { if (!state.queryActive) model.clearSearchDraft(); searchOpen = false }, onResults = { searchOpen = false })
             } else if (savedOpen) {
                 LibraryScreen(favorites, downloadedImages, downloadJobs, downloadsModel, savedError, settings, privacy, navigationBottom,
                     libraryFilter = libraryFilter, onLibraryFilterChange = { libraryFilter = it },
@@ -773,7 +795,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 selectedIcon = settings.selectedAppIcon,
                 activeQuery = state.title.takeIf { state.queryActive }?.substringAfter(": ", state.title),
                 onSearch = { searchFilterSection = ""; searchOpen = true },
-                onClearSearch = model::clearSearch
+                onClearSearch = ::clearActiveSearch
             )
             if (state.offlineCached) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -838,7 +860,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                     onClick = { searchFocusRequester.requestFocus() }, actions = listOf(
                         DockOrbAction("Sort", R.drawable.ic_sort_descending) { searchFilterSection = "Sort"; searchFilterRequest++ },
                         DockOrbAction("Content rating", R.drawable.ic_privacy) { searchFilterSection = "Ratings"; searchFilterRequest++ },
-                        DockOrbAction("Close search", R.drawable.ic_close) { if (state.queryActive) model.clearSearch() else model.clearSearchDraft(); searchOpen = false }))
+                        DockOrbAction("Close search", R.drawable.ic_close) { if (!state.queryActive) model.clearSearchDraft(); searchOpen = false }))
                 homeVisible -> DockOrb("Search and filters", R.drawable.ic_search,
                     onClick = { searchFilterSection = ""; searchOpen = true }, actions = listOf(
                         DockOrbAction("Sort", R.drawable.ic_sort_descending) { searchFilterSection = "Sort"; searchOpen = true },
@@ -851,8 +873,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
             onHome = {
                 if (!savedOpen && !settingsOpen && !searchOpen) {
                     val alreadyAtTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
-                    if (state.queryActive) model.clearSearch()
-                    else if (alreadyAtTop) model.refresh()
+                    if (alreadyAtTop) model.refresh()
                     else scrollScope.launch {
                         scrollingHome = true
                         try {
@@ -862,7 +883,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
                 } else {
                     if (selectedTab != "Home") navigateToTab("Home", pageWidthPx)
                     else {
-                        if (searchOpen) { if (state.queryActive) model.clearSearch() else model.clearSearchDraft() }
+                        if (searchOpen && !state.queryActive) model.clearSearchDraft()
                         searchOpen = false
                         if (settingsOpen) leaveSettings() else savedOpen = false
                     }

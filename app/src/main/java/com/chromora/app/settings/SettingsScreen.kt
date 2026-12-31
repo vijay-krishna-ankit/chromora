@@ -219,7 +219,26 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                         }
                         SettingsSection.PRIVACY -> {
                             SettingsGroup("App security") {
-                                PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange, "Use your fingerprint or device lock; Chromora locks when you leave.", motionEnabled = settings.motion == "Standard")
+                                PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange, "Use your fingerprint or device lock to protect Chromora.", motionEnabled = settings.motion == "Standard")
+                                if (settings.appLockEnabled) {
+                                    val labels = listOf("Immediately", "1 Minute", "2 Minutes", "5 Minutes")
+                                    var expanded by remember { mutableStateOf(false) }
+                                    Text("Lock after leaving", style = MaterialTheme.typography.labelLarge)
+                                    Box {
+                                        OutlinedButton(onClick = { expanded = true }) {
+                                            Text(labels[appLockTimeoutOptions.indexOf(settings.appLockTimeoutMinutes).coerceAtLeast(0)] + "  ▾")
+                                        }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            labels.forEachIndexed { index, label ->
+                                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                    expanded = false
+                                                    model.setAppLockTimeout(appLockTimeoutOptions[index])
+                                                })
+                                            }
+                                        }
+                                    }
+                                    SettingsDescription("Choose how long Chromora can remain in the background before it locks.")
+                                }
                                 SettingsDescription("Recent-app previews are protected when sensitive content is present.")
                             }
                             SettingsGroup("Thumbnail privacy") {
@@ -449,6 +468,9 @@ private fun customIconName(icon: Int): String = when (icon) {
     8 -> "Cosmic"
     10 -> "Pastel"
     11 -> "Stained Glass"
+    12 -> "Enamel Garden"
+    13 -> "Ink & Gold"
+    14 -> "Crystal"
     else -> "Spectrum"
 }
 
@@ -593,7 +615,7 @@ private fun IconPackUnlockedDialog(selectedIcon: Int, animate: Boolean, onDismis
                 Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChromoraBrandMark(selectedIcon, Modifier.size(112.dp).graphicsLayer { scaleX = pulse; scaleY = pulse })
                     Text("Icon collection unlocked!", style = MaterialTheme.typography.headlineSmall)
-                    Text("Six new Chromora looks are ready. Choose an icon in About; its splash and loading animation will follow it.",
+                    Text("You have unlocked the Chromora icon collection. Choose an icon in About; its splash and loading animation will follow it.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onDismiss) { Text("Explore icons") }
                 }

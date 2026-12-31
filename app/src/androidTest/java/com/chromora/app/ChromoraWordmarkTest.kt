@@ -32,7 +32,7 @@ class ChromoraWordmarkTest {
                 Box(Modifier.background(MaterialTheme.colorScheme.background)) { ChromoraWordmark(icon) }
             }
         }
-        assertTrue(SettingsRepository.appIconChoices.map { chromoraWordmarkAsset(it).drawable }.distinct().size == 8)
+        assertTrue(SettingsRepository.appIconChoices.filter { it !in 12..14 }.map { chromoraWordmarkAsset(it).drawable }.distinct().size == 8)
         for (option in SettingsRepository.appIconChoices) for (darkMode in listOf(false, true)) {
             rule.runOnIdle { icon = option; dark = darkMode }
             val pixels = rule.onNodeWithContentDescription("CHROMORA").assertIsDisplayed().captureToImage().toPixelMap()

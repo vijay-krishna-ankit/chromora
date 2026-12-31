@@ -42,6 +42,15 @@
         <activity-alias android:name=".LauncherIcon11" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_11" android:roundIcon="@mipmap/ic_chromora_11" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon11">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
+        <activity-alias android:name=".LauncherIcon12" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_12" android:roundIcon="@mipmap/ic_chromora_12" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon12">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon13" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_13" android:roundIcon="@mipmap/ic_chromora_13" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon13">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon14" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_chromora_14" android:roundIcon="@mipmap/ic_chromora_14" android:label="Chromora" android:theme="@style/Theme.Chromora.Icon14">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
         <receiver android:name=".settings.PackageUpdatedReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>

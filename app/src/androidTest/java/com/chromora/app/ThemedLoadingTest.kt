@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import com.chromora.app.settings.SettingsRepository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -35,7 +36,7 @@ class ThemedLoadingTest {
             return (0 until image.height).flatMap { y -> (0 until image.width).map { x -> image[x, y].hashCode() } }
         }
         val images = mutableListOf<List<Int>>()
-        for (icon in listOf(0, 1, 2, 3, 7, 8, 10, 11)) {
+        for (icon in SettingsRepository.appIconChoices) {
             rule.runOnIdle { theme = icon }
             val first = pixels()
             rule.mainClock.advanceTimeBy(500)
@@ -56,7 +57,7 @@ class ThemedLoadingTest {
             val image = rule.onNodeWithContentDescription("Loading").captureToImage().toPixelMap()
             return (0 until image.height).flatMap { y -> (0 until image.width).map { x -> image[x, y].hashCode() } }
         }
-        for (icon in listOf(1, 2, 3, 7, 8, 10, 11)) {
+        for (icon in SettingsRepository.appIconChoices.filter { it != 0 }) {
             rule.runOnIdle { theme = icon }
             rule.mainClock.advanceTimeBy(100)
             val first = pixels()

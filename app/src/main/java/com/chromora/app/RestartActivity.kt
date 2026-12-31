@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import com.chromora.app.settings.SettingsRepository
 
 /** Runs in a separate process so the old image cache is closed before the app reopens. */
 class RestartActivity : Activity() {
@@ -25,7 +26,7 @@ class RestartActivity : Activity() {
             if (stillRunning && android.os.SystemClock.uptimeMillis() < deadline) {
                 handler.postDelayed({ reopenWhenStopped() }, 50L)
             } else {
-                val selectedIcon = listOf(1, 2, 3, 7, 8, 10, 11).firstOrNull { icon ->
+                val selectedIcon = SettingsRepository.appIconChoices.filter { it != 0 }.firstOrNull { icon ->
                     packageManager.getComponentEnabledSetting(ComponentName(this, "$packageName.LauncherIcon$icon")) ==
                         android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 }

@@ -1,5 +1,11 @@
 # Changelog
 
+- Refined Ink & Gold's splash and title with kintsugi seams, and gave Crystal a faceted title and orbiting-shard loading animation.
+
+- Added Enamel Garden, Ink & Gold and rainbow Crystal icon themes with matching splash screens, Home titles and loading animations.
+
+- Removed the inset tile border from the Stained Glass launcher icon.
+
 - Added one-time, dismissible snackbar hints for context actions on Home, Library and the viewer.
 
 - Added clearer empty, connection and cached-image states with recovery actions.
@@ -410,3 +416,14 @@
 
 - Added Reset all to Search & filters to clear the query and restore default filters while preserving recent searches and saved presets.
 - Retro now uses an aged instant-photo paper texture behind its C in the launcher icon, icon picker and in-app splash; its system splash keeps a matching warm-paper background.
+# App lock timeout
+
+- Choose whether app lock requires authentication immediately or after 1, 2, or 5 minutes away. Recent-app previews remain covered during the delay; a fresh app process still requires authentication.
+
+# Search navigation
+
+- Keep the active search and its results when switching between Home, Library and Settings. Changed Home defaults apply after the search is cleared.
+
+# Icon collection
+
+- Updated the icon collection unlock message to reflect the expanded selection.
