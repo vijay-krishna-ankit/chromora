@@ -194,6 +194,7 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     }
     fun deleteFilterPreset(name: String) = save { repo.deleteFilterPreset(name) }
     fun resetAppearance() = save { repo.resetAppearance() }
+    fun setAppLockTimeout(minutes: Int) = save { repo.setAppLockTimeout(minutes) }
     fun setAppLock(enabled: Boolean, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {

@@ -1,5 +1,11 @@
 # Implementation status
 
+- Ink & Gold's in-app splash and Home title now feature gold repair seams; Crystal's title uses colored facets and its loader uses orbiting shards. Physical-device visual checks remain pending.
+
+- Enamel Garden, Ink & Gold and rainbow Crystal are available as launcher choices with matching startup branding, Home titles and distinct loading animations. Focused emulator tests cover title visibility and loading animation, including motion disabled. Launcher masks, splash appearance and animations still need physical-device verification.
+
+- The Stained Glass launcher uses its standalone mark over the adaptive background to remove the inset tile border. Physical-device launcher verification remains pending.
+
 - Context-orb hints on Home, Library and the viewer appear once as dismissible, automatically expiring snackbars. Dismissal and persistence passed a focused emulator test; device visual and accessibility checks remain pending.
 
 - Feed empty and failure states now offer relevant recovery actions; cached-result and unavailable-image messages explain cache limitations. Physical-device, small-screen and accessibility verification remains pending.
@@ -287,3 +293,11 @@ Performance note (24 November 2026): The earlier animated feed header was replac
 - Feed Layout groups grid, image, navigation and app-wide motion choices with a synthetic preview and Fit/Fill illustrations. Appearance previews the shared dock with live Tint, Frost and Refraction; physical-device visuals and accessibility remain to be checked.
 
 - Wallpaper positioning uses a fixed full-screen-ratio preview with hideable dock-styled controls, temporary zoom and guide panels, and a separate Home/Lock destination step. Existing crop and orientation handling is retained; physical-device launcher, visual and accessibility checks remain pending.
+# App lock timeout
+
+- Content privacy offers an app lock delay of immediately, 1, 2, or 5 minutes in the background. The recent-app cover remains active during the delay, and a fresh process requires authentication. Physical-device lifecycle and authentication checks remain pending.
+
+# Search navigation
+
+- Active search state remains available when navigating between Home, Library and Settings. Home defaults changed during an active search are applied when that search is cleared. Physical-device navigation checks remain pending.
+

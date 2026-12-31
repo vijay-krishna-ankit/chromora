@@ -15,6 +15,7 @@ import javax.inject.Singleton
 
 private val Context.settingsStore by preferencesDataStore(name = "chromora_settings")
 internal const val DEFAULT_DOCK_FROST = 30
+internal val appLockTimeoutOptions = listOf(0, 1, 2, 5)
 internal const val DEFAULT_DOCK_TINT = 60
 
 internal fun decodeCustomPoints(value: String?): List<Int> {
@@ -33,7 +34,7 @@ data class AppSettings(
     val blurSketchy: Boolean = true, val blurNsfw: Boolean = true, val blurUnknown: Boolean = true, val showPurityBadges: Boolean = true,
     val defaultFilters: Filters = Filters(), val filterPresets: List<FilterPreset> = emptyList(),
     val preloadMode: String = "Wi-Fi only", val experimentalRotation: Boolean = false,
-    val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false,
+    val iconPackUnlocked: Boolean = false, val selectedAppIcon: Int = 0, val appLockEnabled: Boolean = false, val appLockTimeoutMinutes: Int = 0,
     val downloadFolderUri: String? = null, val downloadFolderSetupComplete: Boolean = false,
     val dockOrbLeading: Boolean = false, val dockGlassStyle: String = "Glass", val dockFrost: Int = DEFAULT_DOCK_FROST, val dockRefraction: Int = 50, val dockTint: Int = DEFAULT_DOCK_TINT
 )
@@ -76,6 +77,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private val iconPackUnlocked = booleanPreferencesKey("custom_icon_pack_unlocked")
     private val selectedAppIcon = intPreferencesKey("selected_app_icon")
     private val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
+    private val appLockTimeout = intPreferencesKey("app_lock_timeout_minutes")
     private val downloadFolderUri = stringPreferencesKey("download_folder_tree_uri")
     private val downloadFolderSetupComplete = booleanPreferencesKey("download_folder_setup_complete")
     val settings = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { p ->
@@ -111,6 +113,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             iconPackUnlocked = p[iconPackUnlocked] ?: false,
             selectedAppIcon = p[selectedAppIcon]?.takeIf { it in appIconChoices } ?: 0,
             appLockEnabled = p[appLockEnabled] ?: false,
+            appLockTimeoutMinutes = p[appLockTimeout]?.takeIf { it in appLockTimeoutOptions } ?: 0,
             downloadFolderUri = p[downloadFolderUri],
             downloadFolderSetupComplete = p[downloadFolderSetupComplete] ?: false
         )
@@ -124,6 +127,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun unlockIconPack() { store.edit { it[iconPackUnlocked] = true } }
     suspend fun setSelectedAppIcon(v: Int) { require(v in appIconChoices); store.edit { it[selectedAppIcon] = v } }
     suspend fun setAppLockEnabled(v: Boolean) { store.edit { it[appLockEnabled] = v } }
+    suspend fun setAppLockTimeout(v: Int) { require(v in appLockTimeoutOptions); store.edit { it[appLockTimeout] = v } }
     suspend fun setDownloadFolder(uri: String?) { store.edit { prefs ->
         if (uri == null) prefs.remove(downloadFolderUri) else prefs[downloadFolderUri] = uri
         prefs[downloadFolderSetupComplete] = true
@@ -205,7 +209,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun resetAppearance() { store.edit { it.remove(appearance); it.remove(palette); it.remove(columns); it.remove(corners); it.remove(spacing); it.remove(crop); it.remove(fontScale); it.remove(motion); it.remove(customHue); it.remove(customPoints); it.remove(gradientPoints); it.remove(customThemeStyle); it.remove(surfaceTone); it.remove(elevation); it.remove(dockGlassStyle); it.remove(dockGlassFrosted); it.remove(dockFrost); it.remove(dockRefraction); it.remove(dockTint) } }
     companion object {
         val fontScaleOptions = (90..120 step 5).toList()
-        val appIconChoices = listOf(0, 1, 2, 3, 7, 8, 10, 11)
+        val appIconChoices = listOf(0, 1, 2, 3, 7, 8, 10, 11, 12, 13, 14)
         val preloadModes = listOf("Wi-Fi only", "Any network", "Off")
         val appearances = listOf("System", "Light", "Dark", "AMOLED")
         val dockGlassStyles = listOf("Glass", "Solid")

@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
@@ -54,11 +56,48 @@ internal fun ChromoraSplash(animate: Boolean, selectedIcon: Int) {
             Image(painterResource(iconTexture), contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+        if (selectedIcon == 13) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                // Indigo washes and branching repaired seams leave the central mark readable.
+                drawRect(Brush.radialGradient(listOf(Color(0xAA163B68), Color.Transparent), center = Offset(0f, 0f), radius = w * .85f))
+                drawRect(Brush.radialGradient(listOf(Color(0x99153660), Color.Transparent), center = Offset(w, h), radius = w * .9f))
+                val seams = Path().apply {
+                    moveTo(0f, h * .14f); lineTo(w * .13f, h * .17f); lineTo(w * .19f, h * .23f); lineTo(w * .32f, h * .25f); lineTo(w * .38f, h * .31f)
+                    moveTo(w * .19f, h * .23f); lineTo(w * .16f, h * .29f); lineTo(w * .22f, h * .34f)
+                    moveTo(w * .13f, h * .17f); lineTo(w * .19f, h * .10f); lineTo(w * .28f, h * .08f)
+                    moveTo(w, h * .84f); lineTo(w * .86f, h * .81f); lineTo(w * .78f, h * .75f); lineTo(w * .65f, h * .73f); lineTo(w * .60f, h * .68f)
+                    moveTo(w * .78f, h * .75f); lineTo(w * .82f, h * .69f); lineTo(w * .76f, h * .64f)
+                    moveTo(w * .86f, h * .81f); lineTo(w * .80f, h * .89f); lineTo(w * .71f, h * .92f)
+                }
+                drawPath(seams, Color(0xFFAE7523).copy(alpha = .75f), style = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(seams, Color(0xFFFFD87C).copy(alpha = .85f), style = Stroke(width = .7.dp.toPx(), cap = StrokeCap.Round))
+            }
+        } else if (selectedIcon == 12 || selectedIcon == 14) {
+            val accents = when (selectedIcon) {
+                12 -> listOf(Color(0xFFB72564), Color(0xFFD8A342), Color(0xFF087C72))
+                13 -> listOf(Color(0xFF193C70), Color(0xFFBD9347), Color(0xFFEBDFC7))
+                else -> listOf(Color(0xFFED3654), Color(0xFFFFC837), Color(0xFF3CBF88), Color(0xFF486CFF), Color(0xFFC84BEB))
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                accents.forEachIndexed { index, color ->
+                    val x = size.width * (index.toFloat() / accents.size)
+                    drawLine(color.copy(alpha = 0.2f), Offset(x, 0f), Offset(0f, size.height * (0.12f + index * 0.04f)), strokeWidth = size.minDimension * 0.012f)
+                    drawLine(color.copy(alpha = 0.2f), Offset(size.width - x, size.height), Offset(size.width, size.height * (0.88f - index * 0.04f)), strokeWidth = size.minDimension * 0.012f)
+                }
+            }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ChromoraBrandMark(selectedIcon, Modifier.size(144.dp))
             Spacer(Modifier.height(6.dp))
-            Text("CHROMORA", color = chromoraIconForeground(selectedIcon), style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            if (selectedIcon == 13) {
+                ThemedArtTitle(13, dark = false, fontSize = 32.sp)
+            } else Text(if (selectedIcon in 12..14) "Chromora" else "CHROMORA", color = chromoraIconForeground(selectedIcon), style = MaterialTheme.typography.headlineMedium,
+                fontFamily = if (selectedIcon == 12 || selectedIcon == 13) FontFamily.Serif else FontFamily.SansSerif,
+                fontStyle = if (selectedIcon == 13) FontStyle.Italic else FontStyle.Normal,
+                fontWeight = if (selectedIcon in 12..14) FontWeight.SemiBold else FontWeight.Black,
+                letterSpacing = if (selectedIcon in 12..14) 0.sp else 1.sp)
             Spacer(Modifier.height(28.dp))
             ChromoraLoadingBar(animate, iconTheme = selectedIcon)
             Spacer(Modifier.height(12.dp))
@@ -80,6 +119,9 @@ internal fun chromoraIconMark(icon: Int): Int = when (icon) {
     7 -> R.drawable.chromora_mark_retro_v2
     8 -> R.drawable.chromora_cosmic
     11 -> R.drawable.chromora_stained_glass
+    12 -> R.drawable.chromora_enamel_garden
+    13 -> R.drawable.chromora_ink_gold
+    14 -> R.drawable.chromora_crystal
     10 -> R.drawable.chromora_mark_pastel_v2
     else -> R.drawable.chromora_mark_spectrum_v2
 }
@@ -91,12 +133,16 @@ internal fun chromoraIconBackground(icon: Int): Color = when (icon) {
     7 -> Color(0xFFF2E2BF)
     8 -> Color(0xFF10071F)
     11 -> Color(0xFF0B1420)
+    12 -> Color(0xFF071B19)
+    13 -> Color(0xFFF2E8D4)
+    14 -> Color(0xFF0B1023)
     10 -> Color(0xFFFFF0E5)
     else -> Color(0xFFFFF4DF)
 }
 
 internal fun chromoraIconForeground(icon: Int): Color = when (icon) {
-    1, 2, 3, 8, 11 -> Color(0xFFF5F4FF)
+    1, 2, 3, 8, 11, 12, 14 -> Color(0xFFF5F4FF)
+    13 -> Color(0xFF19365B)
     7 -> Color(0xFF392D1C)
     else -> Color(0xFF211C18)
 }
@@ -109,6 +155,9 @@ internal fun ChromoraLoadingBar(animate: Boolean, modifier: Modifier = Modifier,
         7 -> listOf(Color(0xFF2787BB), Color(0xFF3F9860), Color(0xFFD6B842), Color(0xFFDF8834), Color(0xFFBA3E31))
         8 -> listOf(Color(0xFF72E7FF), Color(0xFF5487FF), Color(0xFFAD73FF), Color(0xFFFF71DB), Color(0xFFE6BCFF))
         11 -> listOf(Color(0xFF36D5F5), Color(0xFF13BEA4), Color(0xFFA9D832), Color(0xFFFFC43D), Color(0xFFF1532C))
+        12 -> listOf(Color(0xFFD73578), Color(0xFFE7B757), Color(0xFF1C9B8B), Color(0xFF8A155D), Color(0xFFF7D385))
+        13 -> listOf(Color(0xFF173E70), Color(0xFFBF9347), Color(0xFF396298), Color(0xFFDBC18A), Color(0xFF172D4C))
+        14 -> listOf(Color(0xFFF24C5A), Color(0xFFFFB935), Color(0xFF79D952), Color(0xFF22BFE5), Color(0xFFAD62EF))
         10 -> listOf(Color(0xFF8EC8F5), Color(0xFF95DEBF), Color(0xFFF2D79A), Color(0xFFEDB8AE), Color(0xFFCEAEEF))
         else -> listOf(Color(0xFF0489D1), Color(0xFF36AD50), Color(0xFFF8C400), Color(0xFFF28A00), Color(0xFFE64128))
     }
@@ -214,6 +263,42 @@ private fun DrawScope.drawThemedLoading(theme: Int, phase: Float, colors: List<C
                 drawPath(pane, color.copy(alpha = brightness))
                 drawPath(pane, Color(0xFFFFDB86), style = Stroke(width = h * 0.035f))
             }
+        }
+        12 -> { // Enamel Garden: petals open around a gold center.
+            val center = Offset(w / 2f, h / 2f)
+            repeat(5) { index ->
+                val angle = index * 2f * PI.toFloat() / 5f
+                val radius = h * (0.19f + wave(-index * 0.7f) * 0.06f)
+                val point = center + Offset(cos(angle) * radius, sin(angle) * radius)
+                drawCircle(colors[index], h * 0.13f, point)
+                drawCircle(colors[1], h * 0.13f, point, style = Stroke(h * 0.025f))
+            }
+            drawCircle(colors[4], h * 0.08f, center)
+        }
+        13 -> { // Ink & Gold: ink strokes circulate around a gold seam.
+            val center = Offset(w / 2f, h / 2f)
+            repeat(3) { index ->
+                drawArc(colors[index], phase * 360f + index * 120f, 80f, false,
+                    Offset(center.x - h * 0.34f, center.y - h * 0.34f), Size(h * 0.68f, h * 0.68f),
+                    style = Stroke(h * if (index == 1) 0.035f else 0.09f, cap = StrokeCap.Round))
+            }
+        }
+        14 -> { // Crystal: triangular shards orbit and refract around a bright core.
+            val center = Offset(w / 2f, h / 2f)
+            colors.forEachIndexed { index, color ->
+                val angle = t + index * 2f * PI.toFloat() / colors.size
+                val x = center.x + cos(angle) * h * .8f
+                val y = center.y + sin(angle) * h * .24f
+                val shard = Path().apply {
+                    moveTo(x, y - h * .19f); lineTo(x + h * .15f, y + h * .12f)
+                    lineTo(x - h * .13f, y + h * .09f); close()
+                }
+                drawPath(shard, color.copy(alpha = .65f + .3f * wave(index.toFloat())))
+                drawPath(shard, Color.White.copy(alpha = .65f), style = Stroke(h * .025f))
+            }
+            val glint = h * (.16f + .08f * wave(0f))
+            drawLine(Color.White, center - Offset(glint, 0f), center + Offset(glint, 0f), h * .035f)
+            drawLine(Color.White, center - Offset(0f, glint), center + Offset(0f, glint), h * .035f)
         }
         10 -> { // Pastel: soft bubbles rise and fall in sequence.
             colors.forEachIndexed { index, color ->
