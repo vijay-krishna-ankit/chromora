@@ -415,6 +415,7 @@ class MainActivity : FragmentActivity() {
                 if (startupCanProceed && splashMinimumElapsed && !showStartupSplash(exploreState.page, exploreState.error, splashTimedOut)) startupFinished = true
             }
             val showSplash = !startupFinished
+            val screenState = rememberSaveableStateHolder()
             LaunchedEffect(initialSettings) { initialSettings?.let { observeInitialAppLock(it.appLockEnabled) } }
             ChromoraTheme(if (huePreview != null && settings.palette == "Custom") displaySettings.copy(customHue = huePreview!!) else displaySettings,
                 systemBarsLightOverride = when {
@@ -427,11 +428,11 @@ class MainActivity : FragmentActivity() {
                 } else if (appLockEnabledState.value && (!appUnlockedState.value || showingRecentsCover.value)) {
                     AppLockScreen(deviceHasSecureLock(), onUnlock = ::authenticateToUnlock, onSetupLock = ::openDeviceLockSettings)
                 } else if (showSplash) ChromoraSplash(animate = settings.motion != "Off", selectedIcon = settings.selectedAppIcon)
-                else ExploreScreen(displaySettings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
+                else screenState.SaveableStateProvider("explore") { ExploreScreen(displaySettings, settingsModel, exploreModel, deepLinkId = pendingDeepLink.value,
                     onDeepLinkConsumed = { id -> if (pendingDeepLink.value == id) pendingDeepLink.value = null },
                     viewerId = viewerId, onViewerIdChange = { viewerId = it },
                     setWindowProtection = ::setContentWindowProtection,
-                    onAppLockChange = { enabled -> requestAppLockChange(enabled, settingsModel) })
+                    onAppLockChange = { enabled -> requestAppLockChange(enabled, settingsModel) }) }
             }
         }
     }
@@ -588,6 +589,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
     val searchFocusRequester = remember { FocusRequester() }
     var viewerOrigin by remember { mutableStateOf<Rect?>(null) }
     var keepBrowseForViewer by remember { mutableStateOf(false) }
+    var browseDuringViewerDrag by remember { mutableStateOf(false) }
     LaunchedEffect(viewerId, keepBrowseForViewer) { if (viewerId != null && keepBrowseForViewer) { delay(320); keepBrowseForViewer = false } }
     var viewerItems by remember { mutableStateOf<List<Wallpaper>?>(null) }
     var viewerSavedUris by remember { mutableStateOf<Map<String, android.net.Uri>>(emptyMap()) }
@@ -713,7 +715,7 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         } else resultReveal.snapTo(1f)
         resultRevealInitialized = true
     }
-    if (viewerId == null || keepBrowseForViewer) browseState.SaveableStateProvider("browse") {
+    if (viewerId == null || keepBrowseForViewer || browseDuringViewerDrag) browseState.SaveableStateProvider("browse") {
       SideEffect { if (viewerId == null) setWindowProtection(hasSensitiveItems) }
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Box(Modifier.fillMaxSize().onSizeChanged { pageWidthPx = it.width.toFloat() }) {
@@ -938,9 +940,10 @@ private fun ExploreScreen(settings: AppSettings, settingsModel: SettingsViewMode
         WallpaperViewer(id = id, items = liveViewerItems, settings = settings, allowNsfw = account.connected,
         fromLibrary = savedOpen && liveViewerItems.any { it.id == id },
         isFavorite = favorites.any { it.id == id }, onToggleFavorite = savedModel::toggle, favoriteError = savedError,
-        onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); keepBrowseForViewer = false; viewerOrigin = null; viewerItems = null; viewerSavedUris = emptyMap() },
+        onSelect = onViewerIdChange, onClose = { onViewerIdChange(null); keepBrowseForViewer = false; browseDuringViewerDrag = false; viewerOrigin = null; viewerItems = null; viewerSavedUris = emptyMap() },
         originBounds = viewerOrigin, onPrepareClose = { keepBrowseForViewer = true },
-        browseSensitiveVisible = keepBrowseForViewer && hasSensitiveItems,
+        onDismissDragChange = { browseDuringViewerDrag = it },
+        browseSensitiveVisible = (keepBrowseForViewer || browseDuringViewerDrag) && hasSensitiveItems,
         onNavigate = { tab ->
             onViewerIdChange(null); viewerOrigin = null; keepBrowseForViewer = false; viewerItems = null; viewerSavedUris = emptyMap()
             if (tab != selectedTab) switchPageFromSwipe(tab)

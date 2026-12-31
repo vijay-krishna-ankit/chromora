@@ -94,6 +94,7 @@ import com.chromora.app.data.PrivacyOptions
 import com.chromora.app.data.MediaPolicy
 import com.chromora.app.data.MediaPresentation
 import com.chromora.app.privacy.ProtectedImageGate
+import com.chromora.app.data.CompositionGuide
 import com.chromora.app.privacy.ratingColors
 import com.chromora.app.account.AccountSection
 import com.chromora.app.account.AccountViewModel
@@ -106,7 +107,7 @@ internal enum class SettingsSection(val title: String, val icon: Int) {
     OVERVIEW("Settings", R.drawable.ic_settings), ACCOUNT("Account", R.drawable.ic_account), PRIVACY("Content privacy", R.drawable.ic_privacy),
     APPEARANCE("Appearance", R.drawable.ic_palette), LAYOUT("Feed layout", R.drawable.ic_layout),
     MOTION("Motion", R.drawable.ic_motion), STORAGE("Storage", R.drawable.ic_storage),
-    EXPERIMENTAL("Experimental", R.drawable.ic_experimental), ABOUT("About Chromora", R.drawable.ic_info)
+    EXPERIMENTAL("Wallpaper setter", R.drawable.ic_wallpaper), ABOUT("About Chromora", R.drawable.ic_info)
 }
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -129,39 +130,39 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     BackHandler(enabled = section != SettingsSection.OVERVIEW) { onSectionSelected(SettingsSection.OVERVIEW) }
     var editFilters by rememberSaveable { mutableStateOf(false) }
     var showCustomTheme by rememberSaveable { mutableStateOf(false) }
-    var buildTapCount by remember { mutableIntStateOf(0) }
+    var catTapCount by remember { mutableIntStateOf(0) }
     var showIconUnlock by remember { mutableStateOf(false) }
     var kittenPeeks by remember { mutableStateOf(emptyList<KittenPeek>()) }
     var retractKittens by remember { mutableStateOf(false) }
-    val onBuildNumberTap = {
+    val onCatTap = {
         if (!settings.iconPackUnlocked) {
-            vibrateBuildNumberTap(context)
+            vibrateCatTap(context)
             if (retractKittens) {
                 kittenPeeks = emptyList()
                 retractKittens = false
             }
-            val next = buildTapCount + 1
+            val next = catTapCount + 1
             val edge = KittenEdge.entries[Random.nextInt(KittenEdge.entries.size)]
             val peek = KittenPeek(kind = next - 1, edge = edge, position = Random.nextFloat().coerceIn(0.16f, 0.84f))
             kittenPeeks = kittenPeeks + peek
             if (next >= 7) {
-                buildTapCount = 0
+                catTapCount = 0
                 model.unlockIconPack()
                 showIconUnlock = true
                 iconUnlockScope.launch { delay(80); vibrateIconUnlock(context) }
             }
-            else buildTapCount = next
+            else catTapCount = next
         }
     }
-    LaunchedEffect(buildTapCount, settings.iconPackUnlocked, section) {
+    LaunchedEffect(catTapCount, settings.iconPackUnlocked, section) {
         if (section != SettingsSection.ABOUT || settings.iconPackUnlocked) {
-            if (buildTapCount > 0) buildTapCount = 0
+            if (catTapCount > 0) catTapCount = 0
             if (kittenPeeks.isNotEmpty()) retractKittens = true
-        } else if (buildTapCount > 0) {
-            val tapCountAtStart = buildTapCount
-            delay(1000)
-            if (buildTapCount == tapCountAtStart) {
-                buildTapCount = 0
+        } else if (catTapCount > 0) {
+            val tapCountAtStart = catTapCount
+            delay(2500)
+            if (catTapCount == tapCountAtStart) {
+                catTapCount = 0
                 retractKittens = true
             }
         }
@@ -169,7 +170,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     LaunchedEffect(retractKittens) {
         if (retractKittens) {
             delay(460)
-            if (buildTapCount == 0) kittenPeeks = emptyList()
+            if (catTapCount == 0) kittenPeeks = emptyList()
             retractKittens = false
         }
     }
@@ -221,22 +222,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             SettingsGroup("App security") {
                                 PrivacySwitch("App lock", settings.appLockEnabled, onAppLockChange, "Use your fingerprint or device lock to protect Chromora.", motionEnabled = settings.motion == "Standard")
                                 if (settings.appLockEnabled) {
-                                    val labels = listOf("Immediately", "1 Minute", "2 Minutes", "5 Minutes")
-                                    var expanded by remember { mutableStateOf(false) }
-                                    Text("Lock after leaving", style = MaterialTheme.typography.labelLarge)
-                                    Box {
-                                        OutlinedButton(onClick = { expanded = true }) {
-                                            Text(labels[appLockTimeoutOptions.indexOf(settings.appLockTimeoutMinutes).coerceAtLeast(0)] + "  ▾")
-                                        }
-                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                            labels.forEachIndexed { index, label ->
-                                                DropdownMenuItem(text = { Text(label) }, onClick = {
-                                                    expanded = false
-                                                    model.setAppLockTimeout(appLockTimeoutOptions[index])
-                                                })
-                                            }
-                                        }
-                                    }
+                                    AppLockTimeoutPicker(settings.appLockTimeoutMinutes, settings.motion != "Off", model::setAppLockTimeout)
                                     SettingsDescription("Choose how long Chromora can remain in the background before it locks.")
                                 }
                                 SettingsDescription("Recent-app previews are protected when sensitive content is present.")
@@ -328,10 +314,10 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             }
                         }
                         SettingsSection.EXPERIMENTAL -> {
-                            ExperimentalRotationSettings(settings.experimentalRotation, settings.motion == "Standard", model::experimentalRotation)
+                            WallpaperSetterSettings(settings, model::experimentalRotation, model::wallpaperGuide, model::wallpaperGestureHint)
                         }
                         SettingsSection.ABOUT -> {
-                            AboutIdentity(settings.selectedAppIcon, settings.iconPackUnlocked, onBuildNumberTap)
+                            AboutIdentity(settings.selectedAppIcon)
                             SettingsGroup("About & attribution") {
                             Text("Chromora is a wallpaper discovery app built around Wallhaven. Browse a live feed, search and filter by your preferences, then preview images before downloading or setting them as wallpaper.", style = MaterialTheme.typography.bodyMedium)
                             Text("Your Likes and app preferences are stored locally on this device. Wallpaper listings and image content are provided by Wallhaven and their contributors.", style = MaterialTheme.typography.bodySmall)
@@ -356,7 +342,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                                         Text("App icon", style = MaterialTheme.typography.titleSmall)
                                         Text("Choose a launcher icon and matching Chromora splash and loading style.", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    DancingCat(animate = settings.motion != "Off", modifier = Modifier.size(76.dp))
+                                    CartoonCat(phase = 0, happy = true, animate = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), modifier = Modifier.size(76.dp))
                                 }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SettingsRepository.appIconChoices.forEach { icon ->
@@ -405,7 +391,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
                             }
                             }
                             if (!settings.iconPackUnlocked) {
-                                DancingCat(animate = settings.motion != "Off", modifier = Modifier.size(120.dp))
+                                UnlockCat(phase = catTapCount, animate = settings.motion == "Standard" && ValueAnimator.areAnimatorsEnabled(), onTap = onCatTap)
                             }
                             }
                             }
@@ -446,7 +432,7 @@ internal fun SettingsScreen(model: SettingsViewModel, accountModel: AccountViewM
     })
 }
 
-private fun vibrateBuildNumberTap(context: Context) {
+private fun vibrateCatTap(context: Context) {
     runCatching {
         context.getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() }
             ?.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -733,22 +719,35 @@ internal fun CacheUsageSummary(usage: Pair<Long, Long>?) {
 }
 
 @Composable
-internal fun AboutIdentity(icon: Int, unlocked: Boolean, onBuildTap: () -> Unit) {
+internal fun UnlockCat(phase: Int = 0, animate: Boolean, onTap: () -> Unit) {
+    CartoonCat(phase = phase, happy = false, animate = animate, modifier = Modifier.size(120.dp).clickable(role = Role.Button, onClick = onTap))
+}
+
+@Composable
+internal fun AboutIdentity(icon: Int, onExplorer: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    var versionTaps by remember { mutableIntStateOf(0) }
     SettingsGroup("Chromora") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ChromoraBrandMark(icon, Modifier.size(52.dp), standalone = true)
             Text("Conjure your perfect screen.", style = MaterialTheme.typography.titleMedium)
         }
         Text("Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.labelMedium,
-            modifier = if (unlocked) Modifier else Modifier.clickable(onClick = onBuildTap)
-                .semantics { role = Role.Button; contentDescription = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}" })
+            modifier = Modifier.clickable(role = Role.Button) {
+                versionTaps++
+                if (versionTaps == 7) {
+                    versionTaps = 0
+                    if (onExplorer != null) onExplorer() else Toast.makeText(context, "You're quite the explorer. I like it!", Toast.LENGTH_SHORT).show()
+                }
+            })
     }
 }
 
 @Composable
-internal fun ExperimentalRotationSettings(enabled: Boolean, motionEnabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    SettingsGroup("Wallpaper preview") {
-        SettingsDescription("Experimental features may change or be removed.")
+internal fun WallpaperSetterSettings(settings: AppSettings, onRotationChange: (Boolean) -> Unit,
+    onGuideChange: (String, Boolean) -> Unit, onHintChange: (Boolean) -> Unit) {
+    var chooseGuides by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup("Positioning") {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val accent = MaterialTheme.colorScheme.primary
@@ -766,7 +765,29 @@ internal fun ExperimentalRotationSettings(enabled: Boolean, motionEnabled: Boole
                 }
             }
         }
-        PrivacySwitch("Free rotate wallpaper preview", enabled, onChange, motionEnabled = motionEnabled)
+        PrivacySwitch("Free rotate", settings.experimentalRotation, onRotationChange,
+            "Twist with two fingers to rotate the wallpaper. Home and Lock can have different rotations.", motionEnabled = settings.motion == "Standard")
+        PrivacySwitch("Show gesture hint", settings.wallpaperGestureHint, onHintChange,
+            "Show positioning gestures when the wallpaper setter opens.", motionEnabled = settings.motion == "Standard")
+    }
+    SettingsGroup("Composition guides") {
+        SettingsDescription("Choose which guides appear in the wallpaper setter. Guides are only shown in the preview; Off is always available.")
+        OutlinedButton(onClick = { chooseGuides = true }) { Text("Choose guides (${settings.wallpaperGuides.size} selected)") }
+    }
+    if (chooseGuides) {
+        AlertDialog(onDismissRequest = { chooseGuides = false }, title = { Text("Composition guides") },
+            text = {
+                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    CompositionGuide.entries.filter { it != CompositionGuide.OFF }.forEach { option ->
+                        val selected = option.name in settings.wallpaperGuides
+                        Row(Modifier.fillMaxWidth().clickable { onGuideChange(option.name, !selected) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.label, Modifier.weight(1f))
+                            Checkbox(checked = selected, onCheckedChange = null)
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { chooseGuides = false }) { Text("Done") } })
     }
 }
 @Composable
@@ -867,6 +888,15 @@ private fun LayoutChoices(label: String, choices: List<String>, selected: String
         }
         }
         }
+    }
+}
+
+@Composable
+internal fun AppLockTimeoutPicker(minutes: Int, animate: Boolean, onSelect: (Int) -> Unit) {
+    val labels = listOf("Immediately", "1 minute", "2 minutes", "5 minutes")
+    val current = appLockTimeoutOptions.indexOf(minutes).coerceAtLeast(0)
+    SettingsDial("Lock after leaving", labels, labels[current], animate, "app_lock_timeout") { label ->
+        onSelect(appLockTimeoutOptions[labels.indexOf(label)])
     }
 }
 
@@ -1004,7 +1034,7 @@ internal fun SettingsCategoryOverview(modifier: Modifier, bottomSpace: androidx.
         SettingsSection.APPEARANCE to "Themes, colors, fonts and appearance",
         SettingsSection.LAYOUT to "Wallpaper grid, image fit and motion",
         SettingsSection.STORAGE to "Image cache, downloads and preloading",
-        SettingsSection.EXPERIMENTAL to "Preview features still in development",
+        SettingsSection.EXPERIMENTAL to "Rotation, composition guides and gesture hints",
         SettingsSection.ABOUT to "App information, licenses and custom icons"
     )
     val summaries = mapOf(

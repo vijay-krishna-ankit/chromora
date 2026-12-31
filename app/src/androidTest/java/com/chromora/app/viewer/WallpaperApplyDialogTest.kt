@@ -27,6 +27,29 @@ import kotlin.math.sin
 class WallpaperApplyDialogTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun guidePickerShowsOnlySelectedGuidesAndAlwaysAllowsOff() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "wallpaper_apply").apply { mkdirs() }
+        val file = File.createTempFile("selected-guides-", ".png", directory)
+        try {
+            val bitmap = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888)
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.wallpaper_apply", file)
+            var settings by mutableStateOf(AppSettings(wallpaperGuides = setOf("SQUARE"), wallpaperGestureHint = false))
+            rule.setContent { MaterialTheme { WallpaperApplyDialog(uri, false, {}, {}, dockSettings = settings) } }
+            rule.onNodeWithText("Drag to position · pinch to zoom").assertDoesNotExist()
+            rule.onNodeWithText("Guide").performClick()
+            rule.onNodeWithText("Square grid ▾").performClick()
+            rule.onNodeWithText("Square grid").assertExists()
+            rule.onNodeWithText("Off").assertExists()
+            rule.onNodeWithText("Rule of thirds").assertDoesNotExist()
+            rule.onNodeWithText("Done").performClick()
+            rule.runOnIdle { settings = settings.copy(wallpaperGuides = emptySet()) }
+            rule.onNodeWithText("Off ▾").assertExists()
+        } finally { file.delete() }
+    }
+
     @Test fun rotationTargetsUseTheCorrectDestinationFlags() {
         val system = android.app.WallpaperManager.FLAG_SYSTEM
         val lock = android.app.WallpaperManager.FLAG_LOCK

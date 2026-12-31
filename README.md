@@ -24,11 +24,11 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Icon-matched header:** Home and search results display the selected launcher's matching illustrated wordmark, adapted for light and dark backgrounds.
 - **Account:** The optional Wallhaven connection uses a status-first page with key management, setup help and privacy details.
 - **Settings toggles:** Split-capsule switches use the active theme, keep touch feedback within the track and show a minus or check to make their state clear.
-- **Wallpaper positioning:** Choose a composition guide from the guide picker, or use Full preview and Back to editing to hide and restore the controls. With experimental free rotation enabled, select both Home and Lock to adjust each screen's rotation independently; positioning and zoom remain shared.
+- **Wallpaper positioning:** Choose a composition guide from the guide picker, or use Full preview and Back to editing to hide and restore the controls. With free rotation enabled, select both Home and Lock to adjust each screen's rotation independently; positioning and zoom remain shared. Wallpaper setter settings let you choose which guides appear and whether to show the gesture hint.
 - **Navigate:** Swipe horizontally across Home, Library and the main Settings page to move between them, wrapping around at either end.
 - **Floating dock:** A subtly outlined, theme-aware highlight follows the dock and context-button curves and flows between selected items; the dock has no drop shadow. Use the icon-only main navigation dock to switch pages; the bookmark icon opens Library. Tap the Home search orb for search and filters, or hold it or swipe up for a radial menu of sort, random wallpapers and content rating shortcuts.
 - **Library:** Browse a gallery with All, Liked and Downloaded views, name sorting, and independent SFW, Sketchy, NSFW and Unknown rating toggles. The phone grid follows the Feed layout column setting. Tap the Library orb to refresh downloads. Saved wallpapers are independent of Home and Search filters and account connection, and thumbnails follow Content Privacy settings.
-- **Viewer dock:** Tap the options orb for local favorite, download, set and share actions; hold it to download when available.
+- **Viewer dock:** Tap the options orb for local favorite, download, set and share actions.
 - **Discovery hints:** One-time, dismissible messages explain the context orb on Home, Library and the viewer. They disappear automatically.
 - **Wallpaper info:** Tap the resolution at the top left to reveal available file details, source and tags; Sketchy and NSFW labels appear beside the resolution, and a chevron indicates when more tags are available by swiping. Tap the resolution again, tap away or use Back to collapse it.
 - **Image rating:** For saved or downloaded images, use the viewer's rating control to review the local content rating; unknown ratings show a warning.
@@ -48,9 +48,9 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Make it yours:** Explore themes, colors, layout and motion settings. Preview and position an image before applying it to your Home screen, Lock screen, or both.
 - **Appearance choices:** Browse preview cards for display modes and color themes.
 - **Settings layout:** Page titles, setting labels and supporting text use a consistent hierarchy; short lists use segmented buttons and longer lists open selection sheets.
-- **Settings groups:** Account, privacy, appearance, storage, experimental and About pages group related controls into clearly labeled sections.
+- **Settings groups:** Account, privacy, appearance, storage, wallpaper setter and About pages group related controls into clearly labeled sections.
 - **Settings feedback:** The overview summarizes key choices, Glass sliders preview as you drag, and cache usage is shown against the active limit.
-- **About:** Chromora's orange dancing cat appears in Links & support, or beside the launcher icon choices after those are unlocked.
+- **About:** Chromora's sleepy cartoon cat reacts to taps and becomes cheerful beside the launcher icon choices after those are unlocked. The cat and version text each have a surprise for curious explorers.
 - **Feed layout:** Preview the grid and choose columns, corner rounding, spacing and fit directly; motion and dock position have their own groups.
 - **Theme actions:** Export, import or reset appearance and feed layout settings together in Appearance.
 - **Text size:** Adjust app text from 90% to 120% in 5% steps in Appearance.
@@ -60,9 +60,9 @@ For copyright concerns about an image hosted on Wallhaven, see [Wallhaven's cont
 - **Theme-aware actions:** Secondary action buttons use tonal colors from the selected theme, with icons for common settings actions.
 - **Compose the crop:** Use the immersive preview to position the wallpaper; Preview hides controls, and Next lets you select Home, Lock or both. Floating controls follow the dock Glass/Solid, Tint, Frost and Refraction settings. The wallpaper preview offers thirds, square and 4×4 or 5×5 grids, diagonals, golden ratio and spiral, center cross or circles, and 10% margins. Guides appear only in the preview.
 - **Adaptive guides:** Composition lines adapt to light and dark parts of the wallpaper preview.
-- **Browse in the viewer:** Open grid wallpapers with a zoom transition and swipe between cached wallpaper previews with a spring handoff, pinch around a chosen point to zoom up to 16× fit-to-height scale, focus a tapped area with animated double-tap fit-height, interrupt it with a pinch, and optionally preload neighbors.
+- **Browse in the viewer:** Open grid wallpapers with a zoom transition, drag down to close when unzoomed, and swipe between cached wallpaper previews with a spring handoff. The viewer scales with your downward drag, hides its controls and fades its background; reversing the drag restores them. Pinch around a chosen point to zoom up to 16× fit-to-height scale, focus a tapped area with animated double-tap fit-height, interrupt it with a pinch, and optionally preload neighbors.
 - **Keep your favorites:** Like wallpapers locally and find them alongside your downloads in Library. Status icons show likes and downloads; filtered views show only the additional status. Likes are stored on your device, not synced to Wallhaven.
-- **Control your experience:** Configure thumbnail blur, optional app lock and its background timeout, image cache and preloading. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
+- **Control your experience:** Configure thumbnail blur, optional app lock and its background timeout using the settings selection sheet, image cache and preloading. Home and search results retain their scroll position across the app-lock privacy cover. In the viewer, swipe between wallpapers, flick a zoomed image to pan with momentum, and use the picture-and-sparkle button for wallpaper actions. Sensitive content uses secure-window protection. An optional Wallhaven API key unlocks account-dependent content; no key is bundled.
 - **Keep your place:** An active search stays on Home when you visit Library or Settings. Use the search pill to clear it.
 - **Storage choices:** Use segmented buttons to choose the cache limit and wallpaper preloading behavior.
 - **Personalize the launcher:** After unlocking the alternate icons, choose adaptive icon styles with centered, distinct layered marks, including circuitry-framed neon Cyberpunk, flowing Aurora and nebula-inspired Cosmic and Stained Glass designs, with matching loading screens and animations; Cyberpunk uses a neon circuit scan, and Cosmic and Stained Glass have standalone marks in Home and About. The Stained Glass launcher uses its standalone mark over a full adaptive background.
@@ -112,7 +112,7 @@ Chromora's own source code is licensed under the [Apache License 2.0](LICENSE). 
 
 
 
-Account, About and Experimental settings group connection status, app information and the rotation preview for easier navigation.
+Account, About and Wallpaper setter settings group connection status, app information and wallpaper positioning controls for easier navigation.
 
 Content privacy includes an illustration-only preview of thumbnail blur and badges. Storage groups cache usage, downloads, preloading and backup controls.
 

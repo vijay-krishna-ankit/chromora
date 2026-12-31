@@ -16,9 +16,9 @@ fun viewerMaxZoom(viewWidth: Int, viewHeight: Int, imageWidth: Int, imageHeight:
     return 16f * heightScale / min(widthScale, heightScale)
 }
 
-/** Returns the adjacent page only after a quarter of the viewport has been dragged. */
+/** Returns the adjacent page for a recognized drag, within the available list. */
 fun swipeTarget(offset: Float, width: Int, index: Int, count: Int): Int? {
-    if (width <= 0 || index !in 0 until count || kotlin.math.abs(offset) < width * 0.25f) return null
+    if (width <= 0 || index !in 0 until count || offset == 0f) return null
     val target = if (offset < 0f) index + 1 else index - 1
     return target.takeIf { it in 0 until count }
 }

@@ -286,20 +286,19 @@ class BottomPillTest {
         rule.onNodeWithContentDescription("Show downloaded").performClick()
         rule.runOnIdle { assertEquals("Downloaded", action) }
     }
-    @Test fun viewerOrbTapOpensActionsAndLongPressDownloads() {
+    @Test fun viewerOrbLongPressOpensActionsWithoutDownloading() {
         var downloads = 0
         rule.setContent {
             BottomPill("Home", {}, {}, {}, motionEnabled = false,
-                orb = DockOrb("Wallpaper options", R.drawable.ic_filters, {}, listOf(
+                orb = DockOrb("Wallpaper options", R.drawable.ic_wallpaper_actions, {}, listOf(
                     DockOrbAction("Like") {}, DockOrbAction("Download") { downloads++ }, DockOrbAction("Set") {}),
-                    opensMenuOnTap = true, longPressLabel = "Download wallpaper", onLongPress = { downloads++ }))
+                    opensMenuOnTap = true))
         }
         rule.onNodeWithContentDescription("Wallpaper options").performTouchInput { longClick() }
-        rule.runOnIdle { assertEquals(1, downloads) }
-        rule.onNodeWithContentDescription("Wallpaper options").performClick()
+        rule.runOnIdle { assertEquals(0, downloads) }
         rule.onNodeWithContentDescription("Like").assertIsDisplayed()
         rule.onNodeWithContentDescription("Download").performClick()
-        rule.runOnIdle { assertEquals(2, downloads) }
+        rule.runOnIdle { assertEquals(1, downloads) }
     }
     @Test fun disabledOrbActionsCannotBeInvoked() {
         var actionCount = 0

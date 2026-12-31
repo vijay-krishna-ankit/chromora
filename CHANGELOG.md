@@ -1,5 +1,35 @@
 # Changelog
 
+- Hide viewer controls during a downward dismiss drag and make the scale-down more noticeable; restore controls if the drag is reversed.
+
+- Added subtle viewer scaling during downward dismiss drags, blending into the return-to-grid transition.
+
+- Made the whole viewer follow downward close drags while the backdrop fades to reveal the previous screen.
+
+- Made the viewer image follow a downward close gesture and return smoothly if the drag is reversed.
+
+- Added downward swipe to close the unzoomed viewer, reusing the thumbnail return animation and animating exits without a thumbnail.
+
+- Redesigned the About cat as a sleepy, expressive cartoon that reacts to unlock taps and celebrates after the icons are unlocked.
+
+- Added a friendly message after seven taps on the About version, separate from the cat's icon unlock.
+
+- Moved the launcher icon Easter egg from the About build number to the dancing cat.
+
+- Updated the app-lock timeout selector to use the same selection sheet as other settings.
+
+- Renamed Experimental to Wallpaper setter, updated its icon and description, and added preferences for available composition guides and the positioning gesture hint. Free Rotate is no longer labeled experimental.
+
+- Removed the viewer orb's long-press download shortcut; downloading remains available in its actions menu.
+
+- Replaced the viewer's filter-shaped wallpaper actions icon with a custom picture-and-sparkle symbol.
+
+- Added bounded momentum when flicking a zoomed or height-fitted image in the viewer.
+
+- Removed the viewer's quarter-screen swipe distance requirement for navigating between wallpapers.
+
+- Preserved Home and search-results scroll positions when the app-lock cover appears while switching apps.
+
 - Refined Ink & Gold's splash and title with kintsugi seams, and gave Crystal a faceted title and orbiting-shard loading animation.
 
 - Added Enamel Garden, Ink & Gold and rainbow Crystal icon themes with matching splash screens, Home titles and loading animations.

@@ -1,5 +1,33 @@
 # Implementation status
 
+- Downward viewer drags hide the dock, info and close controls and use a more visible scale-down; controls return when the drag is reversed. A focused emulator test checks all three controls and the scaled bounds. Physical-device visual checks remain pending.
+
+- The viewer scales down slightly during downward dismiss drags and blends that scale into the grid return. Unit and focused emulator tests cover drag scaling and reversal; physical-device visual checks remain pending.
+
+- Downward viewer drags move the full viewer and fade its backdrop to the browsing screen. Unit tests cover the backdrop and existing sensitive-content protection logic, and an emulator test covers viewer/control movement and drag reversal; physical-device visual and privacy checks remain pending.
+
+- The unzoomed viewer image follows downward close drags, returning to place on reversal and transitioning from its dragged position on release. A focused emulator test checks dragging, reversal, closing and zoomed panning; physical-device visual checks remain pending.
+
+- The unzoomed viewer supports a downward swipe to close, with directional gesture separation and an animated exit. A focused emulator test covers upward, zoomed and unzoomed swipes; physical-device gesture and transition checks remain pending.
+
+- About's original cartoon cat sleeps and changes poses as the unlock sequence progresses, then appears cheerful after unlocking; motion follows the app and system animation settings. Device visual and gesture checks remain pending.
+
+- Seven taps on the About version show a friendly message independently of the dancing cat's icon unlock.
+
+- The About dancing cat initiates the existing seven-tap launcher-icon Easter egg. A focused emulator test checks its click target and the non-clickable version text; physical-device gesture and accessibility checks remain pending.
+
+- App-lock timeout uses the shared settings selection sheet; device visual verification remains pending.
+
+- Wallpaper setter settings replace the Experimental category and retain the existing Free Rotate preference. Guide selection and gesture hints are configurable; focused emulator tests cover settings, persistence and picker filtering. Physical-device visual and gesture checks remain pending.
+
+- The viewer's wallpaper actions use a custom picture-and-sparkle icon; device visual verification remains pending.
+
+- Viewer image panning continues with bounded momentum after a flick when standard motion is enabled; device gesture checks remain pending.
+
+- Viewer navigation accepts recognized horizontal swipes without a quarter-screen distance requirement; device gesture checks remain pending.
+
+- Home and search-results grid state is retained across the app-lock privacy cover; device background-and-return checks remain pending.
+
 - Ink & Gold's in-app splash and Home title now feature gold repair seams; Crystal's title uses colored facets and its loader uses orbiting shards. Physical-device visual checks remain pending.
 
 - Enamel Garden, Ink & Gold and rainbow Crystal are available as launcher choices with matching startup branding, Home titles and distinct loading animations. Focused emulator tests cover title visibility and loading animation, including motion disabled. Launcher masks, splash appearance and animations still need physical-device verification.
@@ -52,7 +80,7 @@ Specification: Chromora Complete Requirements, v1.0. The project follows the M0-
 
 - Home uses the search-icon context orb as its search and filters entry point; the duplicate header button has been removed. Search results retain their active-query controls.
 
-- The Wallhaven viewer's options orb opens local-favorite, download, set and share actions on tap; a long press downloads when available. Unavailable actions are disabled. The shared viewer can set a permitted local image or review its rating. Download/apply use the existing content-policy gates; device visual checks remain pending.
+- The Wallhaven viewer's options orb opens local-favorite, download, set and share actions; a long press opens the menu instead of downloading. Unavailable actions are disabled. The shared viewer can set a permitted local image or review its rating. Download/apply use the existing content-policy gates; device visual checks remain pending.
 
 - The Wallhaven viewer has an expandable top-left resolution and info control with format, available file size, source, counts and tags. Tapping the control, tapping outside or pressing Back collapses it. It uses the selected dock style with a contrast scrim; device visual and performance checks remain pending.
 

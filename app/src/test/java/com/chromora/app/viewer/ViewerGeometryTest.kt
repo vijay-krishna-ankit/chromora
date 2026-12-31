@@ -5,6 +5,19 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ViewerGeometryTest {
+    @Test fun `viewer drag scale shrinks gradually and stays bounded`() {
+        assertEquals(1f, viewerDragScale(0f, 1000), 0.001f)
+        assertEquals(0.91f, viewerDragScale(175f, 1000), 0.001f)
+        assertEquals(0.82f, viewerDragScale(900f, 1000), 0.001f)
+        assertEquals(1f, viewerDragScale(100f, 0), 0.001f)
+    }
+    @Test fun `viewer backdrop fades with drag and exit progress`() {
+        assertEquals(1f, viewerBackdropAlpha(0f, 1000, 1f, 0f), 0.001f)
+        assertEquals(0.575f, viewerBackdropAlpha(300f, 1000, 1f, 0f), 0.001f)
+        assertEquals(0.15f, viewerBackdropAlpha(900f, 1000, 1f, 0f), 0.001f)
+        assertEquals(0f, viewerBackdropAlpha(300f, 1000, 0f, 0f), 0.001f)
+        assertEquals(0f, viewerBackdropAlpha(300f, 1000, 1f, 1f), 0.001f)
+    }
     @Test fun `double tap centers the chosen image point within the available bounds`() {
         assertEquals(400f, centeredTapPan(0f, 50f, 150f, 4f, 450f), 0.001f)
         assertEquals(450f, centeredTapPan(0f, 0f, 150f, 4f, 450f), 0.001f)
@@ -44,13 +57,14 @@ class ViewerGeometryTest {
         assertNull(wallpaperShareLink("../foo"))
         assertNull(wallpaperShareLink("abc123?key=secret"))
     }
-    @Test fun `swipes must cross threshold and remain within the list`() {
-        assertNull(swipeTarget(-99f, 400, 1, 3))
-        assertEquals(2, swipeTarget(-100f, 400, 1, 3))
-        assertEquals(0, swipeTarget(100f, 400, 1, 3))
+    @Test fun `recognized swipes navigate in either direction within the list`() {
+        assertEquals(2, swipeTarget(-0.1f, 400, 1, 3))
+        assertEquals(0, swipeTarget(0.1f, 400, 1, 3))
+        assertNull(swipeTarget(0f, 400, 1, 3))
         assertNull(swipeTarget(250f, 400, 0, 3))
         assertNull(swipeTarget(-250f, 400, 2, 3))
         assertNull(swipeTarget(-250f, 0, 1, 3))
+        assertNull(swipeTarget(-1f, 400, -1, 3))
     }
     @Test fun `height fitted wide image can pan only across its cropped width`() {
         assertEquals(450f, horizontalPanLimit(300, 600, 2000, 1000), 0.001f)
